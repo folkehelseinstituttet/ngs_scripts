@@ -2,6 +2,50 @@
 
 Utilities for routine analysis of respiratory virus data.
 
+## Merge a complete GISAID export into an analysis CSV
+
+`merge_gisaid_analysis.R` adds **every column** from the first sheet of a GISAID
+XLS/XLSX export to the analysis CSV. The master CSV bridges the sample identifiers:
+
+```text
+analysis.Sample -> master.NGS_LW_ID -> master.Key -> GISAID.Submitting_Sample_Id
+```
+
+Install the only R dependency once:
+
+```r
+install.packages("readxl")
+```
+
+Run with the three input paths:
+
+```bash
+Rscript merge_gisaid_analysis.R \
+  --master master.csv \
+  --analysis analysis.csv \
+  --gisaid "/path/to/gisaid_epiflu_isolates(4).xls"
+```
+
+The default output is `<analysis>_with_gisaid.csv` next to the analysis file;
+use `--output FILE` to choose another path. Inputs are left unchanged.
+The master uses `;` by default, matching the existing GISAID importer. Analysis
+and output use `,`. Override these with `--master-sep ','` or `--analysis-sep ';'`.
+CSVs must be UTF-8.
+
+Only the four join-column names have defaults. Change them with
+`--sample-column`, `--master-id-column`, `--master-key-column`, and
+`--gisaid-key-column`. All other GISAID columns are discovered automatically;
+there is no fixed list of export fields. Column names and values (including full
+segment identifiers) are retained. If a GISAID name already exists in the
+analysis, it gets a `.gisaid` suffix, with a numeric suffix if needed for uniqueness.
+
+All analysis rows, their order, and existing values are preserved, including
+leading zeros. Matching ignores surrounding whitespace in keys; blank keys never
+match. Unmatched rows receive blank GISAID fields. Identical duplicate mappings
+or export records are accepted, but ambiguous master mappings or differing
+GISAID records for one key cause an error instead of multiplying analysis rows.
+Run with `--help` for all parameters.
+
 ## Shared wrapper logging and cleanup
 
 `wrapper_logging.sh` is sourced by the routine `fluseq`, `rsvseq`, and `sarsseq`
