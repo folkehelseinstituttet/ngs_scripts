@@ -51,6 +51,31 @@ Shared code is found from the full source path, repository working directories
 or the standard N-drive checkout; `GISAID_SHARED_DIR` can override the shared
 location.
 
+## Compare with the previous metadata exporter
+
+`SC2_META_legacy.R` preserves the previous exporter from commit `d3c5bc5`,
+with only provenance comments and a separate export destination added. Its
+outputs go into `4-Nextstrain/comparison/legacy`, which it creates if needed.
+Run both scripts on the FHI Windows machine with access to the N drive:
+
+```powershell
+Rscript "N:/Virologi/NGS/tmp/ngs_scripts/nextstrain/sars-cov-2/SC2_META_legacy.R"
+Rscript "N:/Virologi/NGS/tmp/ngs_scripts/nextstrain/sars-cov-2/SC2_META.R" --min-date "2025-01-01" --output "N:/Virologi/NGS/1-NGS-Analyser/1-Rutine/2-Resultater/SARS-CoV-2/4-Nextstrain/comparison/current"
+```
+
+The legacy script still requires `BN SC2 25-26.R`, `Color palettes.R`, the
+`Innsender Laboratory.xlsx` lookup and its original R packages. It hardcodes
+the minimum date to `2025-01-01`, overriding any command-line date; edit its
+`min_date` assignment to compare a different cutoff. Use separate R processes
+or fresh RStudio sessions because the legacy script uses global objects.
+
+Expect differences: the legacy script uses the BN/SQL workflow without Sequence
+Review approval filtering, whereas the current exporter uses approved master
+rows and enforces matching metadata/FASTA samples. The legacy script retains
+its original behavior, including exporting all `filtered_seq` records through
+a left join rather than limiting them to the metadata selection. Compare
+records by `strain`/FASTA header rather than by row position.
+
 The BN/tree-building instructions below describe the legacy workflow and do
 not apply the master-based approval gate.
 

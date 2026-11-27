@@ -7,7 +7,7 @@ This repository contains a simple, reproducible Linux workflow for viral tip-dat
 
 The workflow is general for viral sequence data and is not hardcoded to influenza. It is also suitable for influenza segment-specific FASTA files, such as HA-only or NA-only analyses, as long as the FASTA headers and metadata identifiers match exactly.
 
-The entrypoint is [`scripts/run_phylo.sh`](/home/rasmuskopperud.riis/Coding/CODEX-projects/IQ-tree_tree_time/scripts/run_phylo.sh).
+The entrypoint is [`scripts/run_phylo.sh`](/home/rasmuskopperud.riis/Coding/projects/IQ-tree_tree_time/scripts/run_phylo.sh).
 
 ## Folder layout
 
@@ -174,8 +174,8 @@ extra nucleotide and amino-acid alignment outputs.
 
 ```bash
 bash scripts/run_alignments_and_phylo.sh \
-  --fasta-dir /home/rasmuskopperud.riis/Coding/CODEX-projects/IQ-tree_tree_time/FASTA \
-  --metadata-dir /home/rasmuskopperud.riis/Coding/CODEX-projects/IQ-tree_tree_time/META \
+  --fasta-dir /home/rasmuskopperud.riis/Coding/projects/IQ-tree_tree_time/FASTA \
+  --metadata-dir /home/rasmuskopperud.riis/Coding/projects/IQ-tree_tree_time/META \
   --outdir results/h3n2
 ```
 
