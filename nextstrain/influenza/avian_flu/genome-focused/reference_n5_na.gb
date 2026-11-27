@@ -1,0 +1,91 @@
+LOCUS       KX458006                1466 bp    cRNA    linear   VRL 23-JUL-2016
+DEFINITION  Influenza A virus (A/chinstrap penguin/Antarctica/B04/2015(H5N5))
+            segment 6 neuraminidase (NA) gene, complete cds.
+ACCESSION   KX458006
+VERSION     KX458006.1
+DBLINK      BioProject: PRJNA323817
+KEYWORDS    .
+SOURCE      Influenza A virus (A/chinstrap penguin/Antarctica/B04/2015(H5N5))
+  ORGANISM  Influenza A virus (A/chinstrap penguin/Antarctica/B04/2015(H5N5))
+            Viruses; Riboviria; Orthornavirae; Negarnaviricota;
+            Polyploviricotina; Insthoviricetes; Articulavirales;
+            Orthomyxoviridae; Alphainfluenzavirus; Alphainfluenzavirus
+            influenzae.
+REFERENCE   1  (bases 1 to 1466)
+  CONSRTM   Centers of Excellence for Influenza Research and Surveillance
+            (CEIRS)
+  TITLE     Direct Submission
+  JOURNAL   Submitted (29-JUN-2016) Center for Research on Influenza
+            Pathogenesis (CRIP), New York, NY 10029-6574, USA
+COMMENT     This submission was made by the CEIRS Data Processing and
+            Coordinating Center (DPCC) on behalf of the Center for Research on
+            Influenza Pathogenesis (CRIP). This work was supported by National
+            Institute of Allergy and Infectious Diseases, National Institutes
+            of Health, grant HHSN272201400008C.
+
+            ##Assembly-Data-START##
+            Assembly Method       :: Trinity/Inchworm v. r
+            Sequencing Technology :: Illumina
+            ##Assembly-Data-END##
+FEATURES             Location/Qualifiers
+     source          1..1466
+                     /organism="Influenza A virus (A/chinstrap
+                     penguin/Antarctica/B04/2015(H5N5))"
+                     /mol_type="viral cRNA"
+                     /strain="A/chinstrap penguin/Antarctica/B04/2015"
+                     /serotype="H5N5"
+                     /host="Pygoscelis antarcticus"
+                     /db_xref="taxon:1869213"
+                     /segment="6"
+                     /geo_loc_name="Antarctica"
+                     /collection_date="16-Jan-2015"
+                     /PCR_primers="fwd_name: fwd2, fwd_seq:
+                     gttacgcgccagcgaaagcagg, rev_name: rev1, rev_seq:
+                     gttacgcgccagtagaaacaagg"
+                     /note="PCR_primers=fwd_name: fwd1, fwd_seq:
+                     gttacgcgccagcaaaagcagg"
+     gene            21..1439
+                     /gene="NA"
+                     /locus_tag="A9O68_Rafa-23_NA"
+     CDS             21..1439
+                     /gene="NA"
+                     /locus_tag="A9O68_Rafa-23_NA"
+                     /codon_start=1
+                     /product="neuraminidase"
+                     /protein_id="ANT47241.1"
+                     /translation="MNPNQKIITIGSISLGLVVFNTLLHVASVALGIISVTKDHKAYT
+                     CNTTEVYNETVRVEIATIPVNNTIYIERELTHEPEFLNNTEPLCEVSGFAIVSKDNGV
+                     RIGSRGHVFVIREPFVACGPSECRTFFLTQGALLNDKHSNNTVKDRSPYRALMSVPLG
+                     SSPNAYQAKFESVGWSATACHDGKEWMAIGVSGADDDAYAVIHYGGMPTDVVRSWRKQ
+                     ILRTQESSCVCMKGECYWVMTDGPASNQASYKIFKSQKGLVVDEKEISFQGGHIEECS
+                     CYPNMGKVECVCRDNWNGMNRPILTFDENLEYEVGYLCAGIPTDTPRVQDKSFTGSCT
+                     NAVGGSGTNNYGVKGFGFRQGNSVWAGRTISISSRSGFEILLIEDGWIRPSKTISKKV
+                     EVLNNKNWSGYSGSFTIPTAMTSKSCLVPCFWLEMIRGKPEERTSIWTSSSSTVFCGV
+                     SSEVPGWSWDDGAILPFDIDKM"
+ORIGIN
+        1 agcaaaagca ggagtttaaa atgaatccaa atcaaaaaat aataacgatt ggctcaatat
+       61 cattaggatt agtcgttttc aacactcttc ttcatgtggc atcagtagcc ctagggataa
+      121 tatctgtaac caaagaccac aaggcataca catgcaacac aaccgaggtg tacaatgaga
+      181 cagtgagggt ggaaatagca accatccctg tcaacaacac catatacata gaaagggaat
+      241 tgacccacga acccgaattc cttaacaaca ctgaacctct ctgtgaggta tcagggtttg
+      301 ccattgtttc taaagacaat ggggtcagaa taggttcaag ggggcatgtc ttcgttataa
+      361 gagagccctt tgtagcttgt ggcccttcag aatgtaggac atttttctta actcaaggtg
+      421 ctttgctaaa cgataagcac tcgaataata cagtaaaaga cagaagtccc taccgagctc
+      481 taatgagcgt accattgggg tcctctccca atgcctatca agctaaattt gagtccgttg
+      541 gatggtctgc gacagcctgc catgatggga aggaatggat ggctataggg gtgagtggtg
+      601 cagacgatga cgcttatgcc gtcattcatt atggagggat gccaacggac gtagtaaggt
+      661 catggagaaa gcaaatactg aggacacaag agtcttcatg tgtttgcatg aaaggagaat
+      721 gttattgggt aatgactgat ggtccagcaa gcaatcaggc aagttacaaa atctttaaat
+      781 cacagaaagg gctagtagta gatgaaaagg aaatctcatt ccaaggtgga cacatagagg
+      841 aatgttcctg ttatcccaac atggggaaag tggaatgtgt ttgcagggac aattggaacg
+      901 ggatgaatag gccaatcttg acattcgatg aaaatcttga gtatgaggtc ggttacctgt
+      961 gtgctgggat tccgacagac actccacgag ttcaagacaa aagtttcacg ggctcatgca
+     1021 ctaatgcagt tgggggaagt ggaacaaata actatggggt aaagggattt gggtttaggc
+     1081 aagggaatag tgtatgggca gggaggacaa taagtatttc ctctcggagt ggcttcgaga
+     1141 tcttgctgat agaagacgga tggattaggc cgagtaaaac cattagcaaa aaggtcgagg
+     1201 ttttgaataa caagaattgg tcaggataca gtggatcttt caccatcccc accgcaatga
+     1261 caagcaaaag ctgtttggtt ccatgctttt ggctggaaat gatccggggc aaaccggagg
+     1321 agagaactag catttggacc tcaagtagtt ccactgtgtt ttgtggtgtt tccagtgagg
+     1381 tcccaggatg gtcctgggat gatggagcaa ttctaccatt tgacatcgat aagatgtagc
+     1441 ttgtaaaaaa actccttgtt tctact
+//

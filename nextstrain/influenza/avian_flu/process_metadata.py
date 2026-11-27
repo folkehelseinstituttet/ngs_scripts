@@ -27,7 +27,7 @@ df["virus_subtype"] = df["virus_subtype"].str.replace(r"A\s*/\s*H5N1", "H5N1", r
 
 # 5) split location → region / country / division
 #    strip whitespace, then split on " / ", max 2 splits
-loc = df["location"].str.strip().str.split(r"\s*/\s*", n=2, expand=True)
+loc = df["location"].str.strip().str.split(r"\s*/\s*", n=2, expand=True).reindex(columns=range(3))
 df["region"]   = loc[0].fillna("")
 df["country"]  = loc[1].fillna("")
 df["division"] = loc[2].fillna("")

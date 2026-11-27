@@ -1,11 +1,92 @@
-include: "../rules/config.smk"
+from Bio import SeqIO
 
+configfile: workflow.source_path("../ha-focused/config.yaml")
+include: "../rules/config.smk"
 include: "../rules/main.smk"
 
-include: "../rules/genome.smk"
 
-rule _all:
+rule concatenate_genome:
     input:
-        expand("auspice/{subtype}_{segment}.json",
-               subtype="h5n1",
-               segment=["genome", "pb2", "pb1", "pa", "ha", "np", "na", "mp", "ns"])
+        alignments=expand("results/{{subtype}}/{segment}/local/aligned.fasta", segment=SEGMENTS),
+        metadata="results/{subtype}/ha/local/metadata.tsv",
+    output:
+        alignment="results/{subtype}/genome/local/aligned.fasta",
+        metadata="results/{subtype}/genome/local/metadata.tsv",
+    params:
+        join=script("join-segments.py"),
+    shell:
+        """
+        python {params.join:q} --segments {input.alignments:q} --output {output.alignment:q}
+        cp {input.metadata:q} {output.metadata:q}
+        """
+
+
+def segment_references(subtype):
+    return [
+        resolve_config_fields_path("reference")(dict(subtype=subtype, segment=seg, time="local"))
+        for seg in SEGMENTS
+    ]
+
+
+# Give the upstream genome clock the actual widths used for each alignment.
+lengths = {}
+for subtype in config["builds"][0]["subtype"]:
+    for seg, path in zip(SEGMENTS, segment_references(subtype)):
+        lengths[f"{subtype}/{seg}/*"] = len(SeqIO.read(path, "genbank"))
+config["refine"]["segment_lengths"] = lengths
+
+
+rule genome_annotation:
+    input:
+        references=lambda w: segment_references(w.subtype),
+    output:
+        "results/{subtype}/genome/local/annotation.gb"
+    run:
+        from Bio.Seq import Seq
+        from Bio.SeqFeature import SimpleLocation, SeqFeature
+        from Bio.SeqRecord import SeqRecord
+
+        length = 0
+        features = []
+        for path in input.references:
+            segment = SeqIO.read(path, "genbank")
+            for feature in segment.features:
+                if feature.type == "CDS":
+                    feature.location += length
+                    # Augur prefers locus_tag over gene. Keep gene labels consistent across subtypes.
+                    if "gene" in feature.qualifiers:
+                        feature.qualifiers.pop("locus_tag", None)
+                    features.append(feature)
+            length += len(segment)
+        # Translation uses the inferred tree sequences, so only coordinates are needed.
+        source = SeqFeature(SimpleLocation(0, length, strand=1), type="source")
+        annotation = SeqRecord(
+            Seq(None, length=length), id="genome", description="Concatenated segment coordinates",
+            annotations={"molecule_type": "RNA"}, features=[source, *features],
+        )
+        SeqIO.write(annotation, output[0], "genbank")
+
+
+use rule translate as translate_genome with:
+    input:
+        tree=refined_tree,
+        node_data=rules.ancestral.output.node_data,
+        reference="results/{subtype}/genome/local/annotation.gb",
+    wildcard_constraints:
+        segment="genome",
+        time="local",
+
+
+ruleorder: translate_genome > translate
+
+
+rule publish_genome:
+    input:
+        "results/{subtype}/genome/local/auspice-dataset.json"
+    output:
+        "auspice/avian-flu_{subtype}_genome_local.json"
+    shell:
+        "cp {input:q} {output:q}"
+
+
+ruleorder: publish_genome > rename_auspice_datasets
