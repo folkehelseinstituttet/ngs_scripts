@@ -12,7 +12,8 @@ SEGMENTS = ("pb2", "pb1", "pa", "ha", "np", "na", "mp", "ns")
 
 class GenomeInputsTest(unittest.TestCase):
     def test_numbered_combined_fasta_matches_split_inputs(self):
-        strain = "A/chicken/USA/258beb87/2024"
+        strain = r"A/ross's_goose/test/site\1/2024"
+        tree_name = "A/ross_s_goose/test/site_1/2024"
         labels = {"na": "02-NA", "pb1": "04-PB1", "mp": "03-M", "ha": "01-HA",
                   "np": "06-NP", "pb2": "05-PB2", "ns": "08-NS", "pa": "07-PA"}
         with tempfile.TemporaryDirectory() as tmp:
@@ -45,6 +46,22 @@ class GenomeInputsTest(unittest.TestCase):
                 runs.append(next(Path(env["RUN_ROOT"]).glob("*/local_data")))
             for name in ["metadata.tsv", *(f"sequences_{s}.fasta" for s in SEGMENTS)]:
                 self.assertEqual((runs[0] / name).read_bytes(), (runs[1] / name).read_bytes(), name)
+            for segment in SEGMENTS:
+                headers = (runs[0] / f"sequences_{segment}.fasta").read_text().splitlines()[::2]
+                self.assertEqual(headers, [f">{tree_name}", ">second_bird"])
+
+            # HA-only input may have a description containing the same punctuation.
+            ha_fasta = root / "ha.fasta"
+            ha_fasta.write_text(f">{strain} {strain} description\nACGT\n>second_bird\nTGCA\n")
+            env = {**os.environ, "RUN_ROOT": str(root / "run-ha")}
+            subprocess.run(["bash", str(WRAPPER.with_name("wrapper_avian_ha.sh")), "--prepare-only",
+                            str(metadata), str(ha_fasta)], env=env, check=True, capture_output=True, text=True)
+            ha_data = next((root / "run-ha").glob("*/local_data"))
+            self.assertEqual((ha_data / "sequences_ha.fasta").read_text(),
+                             f">{tree_name} {strain} description\nACGT\n>second_bird\nTGCA\n")
+            with (ha_data / "metadata.tsv").open() as handle:
+                self.assertEqual([r["strain"] for r in csv.DictReader(handle, delimiter="\t")],
+                                 [tree_name, "second_bird"])
 
             raw = root / "AINF.csv"
             raw.write_text(
@@ -57,9 +74,22 @@ class GenomeInputsTest(unittest.TestCase):
                            env=env, check=True, capture_output=True, text=True)
             with next((root / "run-raw").glob("*/local_data/metadata.tsv")).open() as handle:
                 one, two = csv.DictReader(handle, delimiter="\t")
-            self.assertEqual((one["strain"], one["country"], one["division"]), (strain, "USA", "A, B"))
+            self.assertEqual((one["strain"], one["country"], one["division"]), (tree_name, "USA", "A, B"))
             self.assertEqual((two["strain"], two["subtype"], two["date"]), ("second_bird", "H5N5", "2024-02-XX"))
             self.assertNotIn("unused", one)
+
+    def test_tree_name_collision_fails_during_preparation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            metadata = root / "metadata.tsv"
+            metadata.write_text("strain\tsubtype\tdate\tregion\tcountry\tdivision\thost\n"
+                                "ross's\tH5N1\t2025\tEurope\tNorway\t?\tavian\n"
+                                "ross_s\tH5N5\t2025\tEurope\tNorway\t?\tavian\n")
+            env = {**os.environ, "RUN_ROOT": str(root / "runs")}
+            result = subprocess.run(["bash", str(WRAPPER), "--prepare-only", str(metadata), str(root)],
+                                    env=env, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("both map to tree name 'ross_s'", result.stderr)
 
     def test_preparation_uses_observed_segments_and_rejects_duplicates(self):
         with tempfile.TemporaryDirectory() as tmp:

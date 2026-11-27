@@ -7,7 +7,7 @@ from collections import Counter
 from contextlib import ExitStack
 from pathlib import Path
 
-from avian_metadata import check_subtypes, read_metadata, write_metadata
+from avian_metadata import check_subtypes, read_metadata, tree_strain_name, write_metadata
 
 # Minimum unambiguous bases from the segment-specific genome build filters.
 MIN_LENGTH = dict(pb2=2100, pb1=2100, pa=2000, ha=1600, np=1400, na=1270, mp=900, ns=800)
@@ -94,7 +94,7 @@ def prepare(metadata, source, output):
                 if INVALID_BASE.search(sequence) or sum(sequence.count(base) for base in "ACGT") < MIN_LENGTH[segment]:
                     rejected[segment] += 1
                     continue
-                files[segment].write(f">{strain}\n{sequence}\n")
+                files[segment].write(f">{tree_strain_name(strain)}\n{sequence}\n")
                 passing[strain] += 1
 
     if translations:

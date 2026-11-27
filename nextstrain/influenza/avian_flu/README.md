@@ -23,6 +23,12 @@ segment name after the numeric prefix and accepts unnumbered names such as
 `_TRANSL`. Records can appear in any order. Whitespace in a strain name matches
 underscores in the prepared metadata.
 
+Both wrappers replace apostrophes and backslashes with underscores in the
+prepared FASTA identifiers and metadata `strain` column so Augur can write the
+Newick tree. Preparation prints each rename and stops if two distinct metadata
+IDs would produce the same tree tip. Supply the original input files when
+rerunning a build that failed with an invalid Newick strain name.
+
 You can also pass a directory in place of the combined FASTA. It must contain
 `sequences_pb2.fasta`, `sequences_pb1.fasta`,
 `sequences_pa.fasta`, `sequences_ha.fasta`, `sequences_np.fasta`,

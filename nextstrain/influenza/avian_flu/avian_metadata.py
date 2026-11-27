@@ -17,6 +17,11 @@ COUNTRY_REGION = {"USA": "North America", "Canada": "North America", "China": "A
 COUNTRY_ALIASES = {"United States": "USA", "Usa": "USA", "Russian Federation": "Russia"}
 
 
+def tree_strain_name(strain):
+    """Replace the two characters Augur cannot round-trip through Newick."""
+    return strain.replace("'", "_").replace("\\", "_")
+
+
 def first_value(row, *columns):
     for column in columns:
         value = " ".join(row.get(column, "").split())
@@ -88,6 +93,14 @@ def read_metadata(metadata):
         raise ValueError("Strain identifiers must be nonempty and contain no whitespace")
     if len(strains) != len(set(strains)):
         raise ValueError("Duplicate strain identifiers in metadata")
+    originals = {}
+    for strain in strains:
+        tree_name = tree_strain_name(strain)
+        if tree_name in originals:
+            raise ValueError(f"Metadata strains {originals[tree_name]!r} and {strain!r} both map to tree name {tree_name!r}")
+        originals[tree_name] = strain
+        if tree_name != strain:
+            print(f"Tree strain name: {strain!r} -> {tree_name!r}")
 
     # Keep every existing field, particularly the already-separated geography.
     # Retain subtype for Auspice and add the field used by the subtype queries.
@@ -127,4 +140,4 @@ def write_metadata(output, columns, rows):
     with output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=columns, delimiter="\t")
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows({**row, "strain": tree_strain_name(row["strain"])} for row in rows)

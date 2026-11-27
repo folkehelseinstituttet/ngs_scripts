@@ -2,11 +2,10 @@
 """Prepare existing metadata and HA FASTA without changing source files."""
 
 import argparse
-import shutil
 from collections import Counter
 from pathlib import Path
 
-from avian_metadata import check_subtypes, read_metadata, write_metadata
+from avian_metadata import check_subtypes, read_metadata, tree_strain_name, write_metadata
 
 
 def prepare(metadata, fasta, output):
@@ -33,7 +32,12 @@ def prepare(metadata, fasta, output):
     if metadata.resolve() == (output / "metadata.tsv").resolve() or fasta.resolve() == (output / "sequences_ha.fasta").resolve():
         raise ValueError("Output directory must differ from the source input directory")
     write_metadata(output / "metadata.tsv", columns, rows)
-    shutil.copyfile(fasta, output / "sequences_ha.fasta")
+    with fasta.open(newline="") as source, (output / "sequences_ha.fasta").open("w", newline="") as dest:
+        for line in source:
+            if line.startswith(">"):
+                strain = line[1:].split()[0]
+                line = line.replace(strain, tree_strain_name(strain), 1)
+            dest.write(line)
     print(f"Metadata: {len(rows)} unique strains; HA FASTA: {len(fasta_ids)} matching identifiers")
     print(f"Subtypes: {dict(Counter(row['virus_subtype'] for row in rows))}")
     for summary in summaries:
