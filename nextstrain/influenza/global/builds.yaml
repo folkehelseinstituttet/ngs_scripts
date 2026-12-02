@@ -34,7 +34,7 @@ recency:
   date_bin_labels: ["last week", "last month", "last quarter"]
   upper_bin_label: older
 
-# Sample up to 100 strains per non-Norwegian country across all dates.
+# Sample up to 25 strains per country per calendar month outside Norway.
 # Norwegian strains are included without a sampling cap.
 builds:
   "h1n1_fhi":
@@ -49,7 +49,7 @@ builds:
     enable_glycosylation: true
     subsamples:
       global:
-        filters: "--group-by country --sequences-per-group 100 --exclude-where \"country=Norway\""
+        filters: "--group-by country year month --sequences-per-group 25 --exclude-where \"country=Norway\""
       norway:
         filters: "--exclude-where \"country!=Norway\""
 
@@ -65,7 +65,7 @@ builds:
     enable_glycosylation: true
     subsamples:
       global:
-        filters: "--group-by country --sequences-per-group 100 --exclude-where \"country=Norway\""
+        filters: "--group-by country year month --sequences-per-group 25 --exclude-where \"country=Norway\""
       norway:
         filters: "--exclude-where \"country!=Norway\""
 
@@ -81,6 +81,6 @@ builds:
     enable_glycosylation: true
     subsamples:
       global:
-        filters: "--group-by country --sequences-per-group 100 --exclude-where \"country=Norway\""
+        filters: "--group-by country year month --sequences-per-group 25 --exclude-where \"country=Norway\""
       norway:
         filters: "--exclude-where \"country!=Norway\""
