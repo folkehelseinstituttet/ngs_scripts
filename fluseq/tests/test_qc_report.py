@@ -105,6 +105,14 @@ def test_partial_candidate_does_not_flag_an_exact_subclade(qc, tmp_path):
     assert "two unmatched rules" in html
 
 
+def test_reported_reassortment_status_and_reason(qc, tmp_path):
+    row = sample(Reassortment_Status="INCOMPLETE", Reassortment_Reasons="missing segments: NS")
+    report = qc.build_report(write_csv(tmp_path / "run.csv", [row]))
+    html = qc.render(report, (BIN / "templates/report_qc.html").read_text())
+    assert "<dt>Reassortment screen (reported)</dt><dd>INCOMPLETE</dd>" in html
+    assert "<dt>Reassortment reasons</dt><dd>missing segments: NS</dd>" in html
+
+
 def test_run_and_segment_denominators_include_failed_samples(qc, tmp_path):
     path = write_csv(tmp_path / "run.csv", [sample(), sample("002", Sekvens_Resultat="NA", **{"Coverage-HA": "79.99"}),
                                              sample("003", Subtype="unassigned", Sekvens_Resultat="", **{"Coverage-HA": "NA"})])
