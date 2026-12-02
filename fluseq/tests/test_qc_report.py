@@ -85,6 +85,26 @@ def test_qpcr_html_preserves_observed_evidence(qc, tmp_path):
     assert 'data-qpcr="Match"' in html
 
 
+def test_partial_candidate_does_not_flag_an_exact_subclade(qc, tmp_path):
+    row = sample(
+        Subclade_Nomenclature_Subclade="K",
+        Subclade_Nomenclature_Subclade_Match_Fraction="1.000",
+        Subclade_Nomenclature_Subclade_Missing_Mutations="NA",
+        Subclade_Nomenclature_Closest_Subclade="K.3",
+        Subclade_Nomenclature_Closest_Subclade_Match_Fraction="0.957",
+        Subclade_Nomenclature_Closest_Subclade_Missing_Mutations="two unmatched rules",
+        Characterisation_Status="Exact reporting category",
+    )
+    report = qc.build_report(write_csv(tmp_path / "run.csv", [row]))
+    record = report["samples"][0]
+    assert record["subclade_status"] == "Exact rule match"
+    assert not record["characterisation_provisional"]
+    html = qc.render(report, (BIN / "templates/report_qc.html").read_text())
+    assert "<dt>Closest candidate</dt><dd>K.3</dd>" in html
+    assert "<dt>Closest candidate match fraction</dt><dd>0.957</dd>" in html
+    assert "two unmatched rules" in html
+
+
 def test_run_and_segment_denominators_include_failed_samples(qc, tmp_path):
     path = write_csv(tmp_path / "run.csv", [sample(), sample("002", Sekvens_Resultat="NA", **{"Coverage-HA": "79.99"}),
                                              sample("003", Subtype="unassigned", Sekvens_Resultat="", **{"Coverage-HA": "NA"})])
