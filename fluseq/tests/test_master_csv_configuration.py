@@ -22,18 +22,13 @@ def master(tmp_path):
 
 
 @pytest.mark.parametrize("workflow", ["fastq", "fasta"])
-@pytest.mark.parametrize("override", [False, True])
-def test_mounted_merge_uses_sibling_or_explicit_metadata(updater, master, tmp_path, monkeypatch, workflow, override):
+def test_explicit_mounted_metadata_overrides_smb(updater, master, tmp_path, monkeypatch, workflow):
     # Mounted inputs must work without smbclient or its authentication file.
     monkeypatch.setattr(updater.shutil, "which", lambda name: None)
-    metadata = master.with_name("NGS_PREP_INF_report.csv")
-    metadata.write_text("RekvNr;Prove_LW_ID;NGS_LW_ID;Note\n001;P001;SEQ1;sibling\n")
-    environ = {"FLUSEQ_MASTER_CSV": str(master)}
-    if override:
-        metadata = tmp_path / "separate.csv"
-        metadata.write_text("RekvNr;Prove_LW_ID;NGS_LW_ID;Note\n001;P001;SEQ1;override\n")
-        environ["FLUSEQ_METADATA_CSV"] = str(metadata)
-        environ["FLUSEQ_METADATA_SMB_SHARE"] = "//unused/share"
+    metadata = tmp_path / "separate.csv"
+    metadata.write_text("RekvNr;Prove_LW_ID;NGS_LW_ID;Note\n001;P001;SEQ1;override\n")
+    environ = {"FLUSEQ_MASTER_CSV": str(master), "FLUSEQ_METADATA_CSV": str(metadata),
+               "FLUSEQ_METADATA_SMB_SHARE": "//unused/share"}
     report = tmp_path / "report.csv"
     report.write_text("Sample\nSEQ1\n" if workflow == "fastq" else "OriginalName\n001\n")
 
@@ -46,32 +41,47 @@ def test_mounted_merge_uses_sibling_or_explicit_metadata(updater, master, tmp_pa
     _, rows = updater.read_table(master)
     assert rows[0]["Key"] == "001"
     assert rows[0]["Prove_LW_ID"] == "P001"
-    assert rows[0]["Note"] == ("override" if override else "sibling")
+    assert rows[0]["Note"] == "override"
     assert Path(stats["backup"]).read_text() == "Key\n"
 
 
-def test_missing_sibling_metadata_fails_before_update(updater, master):
-    with pytest.raises(updater.MergeError, match="Configured metadata CSV does not exist"):
-        updater.configuration({"FLUSEQ_MASTER_CSV": str(master)})
+def test_missing_labware_extract_cannot_fall_back_to_stale_sibling(updater, master, tmp_path, monkeypatch):
+    name = "NGS_PREP_INF_report.csv"
+    master.with_name(name).write_text("RekvNr;Prove_LW_ID;NGS_LW_ID\n001;P001;SEQ1\n")
+    report = tmp_path / "report.csv"
+    report.write_text("Sample\nSEQ1\n")
+    auth = tmp_path / "auth"
+    auth.touch()
+    monkeypatch.setattr(updater.shutil, "which", lambda name: "/mock/smbclient")
+    config, _ = updater.configuration({"FLUSEQ_MASTER_CSV": str(master), "FLUSEQ_MASTER_SMB_AUTH": str(auth)})
+
+    def missing(command, **kwargs):
+        assert command[:7] == ["smbclient", "//pos1-fhi-svm01.fhi.no/Dataanalayse", "-A", str(auth),
+                               "-D", "Prod/FromSecure/LW_Datauttrekk", "-c"]
+        assert command[-1].startswith(f'get "{name}" ')
+        return subprocess.CompletedProcess(command, 1, "", "NT_STATUS_OBJECT_NAME_NOT_FOUND")
+
+    monkeypatch.setattr(updater.subprocess, "run", missing)
+    with pytest.raises(updater.SMBError, match="NT_STATUS_OBJECT_NAME_NOT_FOUND"):
+        updater.update(config, report, "fastq")
     assert master.read_text() == "Key\n"
     assert not list(master.parent.glob("*.bak.*"))
 
 
 @pytest.mark.parametrize("custom_master", [False, True])
 @pytest.mark.parametrize("override_metadata", [False, True])
-def test_smb_metadata_inherits_master_location_unless_overridden(
+def test_smb_metadata_uses_labware_location_unless_overridden(
     updater, tmp_path, monkeypatch, custom_master, override_metadata,
 ):
     auth = tmp_path / "auth"
     auth.touch()
     monkeypatch.setattr(updater.shutil, "which", lambda name: "/mock/smbclient")
     environ = {"FLUSEQ_MASTER_UPDATE": "true", "FLUSEQ_MASTER_SMB_AUTH": str(auth)}
-    share, directory = updater.MASTER_SHARE, updater.MASTER_DIR
     if custom_master:
-        share, directory = "//custom/master", "custom directory/INF"
-        environ.update(FLUSEQ_MASTER_SMB_SHARE=share, FLUSEQ_MASTER_SMB_DIR=directory)
+        environ.update(FLUSEQ_MASTER_SMB_SHARE="//custom/master", FLUSEQ_MASTER_SMB_DIR="custom directory/INF")
+    share, directory = "//pos1-fhi-svm01.fhi.no/Dataanalayse", "Prod/FromSecure/LW_Datauttrekk"
     if override_metadata:
-        share, directory = "//separate/metadata", "Prod/FromSecure/LW_Datauttrekk"
+        share, directory = "//separate/metadata", "custom exports"
         auth = tmp_path / "metadata-auth"
         auth.touch()
         environ.update(FLUSEQ_METADATA_SMB_SHARE=share, FLUSEQ_METADATA_SMB_DIR=directory,

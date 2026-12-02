@@ -76,7 +76,7 @@ def test_cli_diagnostic_is_read_only_and_keeps_ids_out_of_logs(diagnostics, tmp_
     before = [path.read_bytes() for path in (master, metadata, report)]
     output = tmp_path / "conflicts.csv"
     env = {key: value for key, value in os.environ.items() if not key.startswith("FLUSEQ_")}
-    env["FLUSEQ_MASTER_CSV"] = str(master)
+    env.update(FLUSEQ_MASTER_CSV=str(master), FLUSEQ_METADATA_CSV=str(metadata))
     result = subprocess.run([sys.executable, str(BIN / "update_master_csv.py"), "--workflow", "fastq",
         "--check-identifiers", "--report", str(report), "--identifier-report", str(output)],
         env=env, capture_output=True, text=True)

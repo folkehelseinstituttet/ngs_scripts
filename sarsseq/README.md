@@ -58,8 +58,8 @@ same schema and merge rules; the preview itself only writes a new local file.
 ### Update the production SC2 master CSV and FASTA
 
 `master_csv/update_master.py` uses the SC2 schema with Influenza's locked file
-transaction, backups and verified SMB uploads. It defaults to `master.csv` and
-`NGS_PREP_SC2_report.csv` in the shared `NGS analysis database/data/SC2` directory.
+transaction, backups and verified SMB uploads. It updates `master.csv` in the shared `NGS analysis database/data/SC2` directory
+and reads `NGS_PREP_SC2_report.csv` from `Prod/FromSecure/LW_Datauttrekk` on the `Dataanalayse` share.
 Set `SARSSEQ_MASTER_CSV` for mounted access, or enable the SMB defaults:
 
 ```bash

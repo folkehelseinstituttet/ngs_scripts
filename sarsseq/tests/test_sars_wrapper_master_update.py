@@ -182,14 +182,15 @@ def run_env(tmp_path, qc_smb_env):
     root.mkdir()
     master = root / 'master.csv'
     master.write_text('Prove_LW_ID;NGS_LW_ID\n001;SEQ1\n')
-    (root / 'NGS_PREP_SC2_report.csv').write_text('Prove_LW_ID;NGS_LW_ID;RekvNr\n001;SEQ1;legacy\n')
+    metadata = root / 'NGS_PREP_SC2_report.csv'
+    metadata.write_text('Prove_LW_ID;NGS_LW_ID;RekvNr\n001;SEQ1;legacy\n')
     run_out = tmp_path / 'staged results' / 'SART001'
     (run_out / 'report').mkdir(parents=True)
     (run_out / 'report/SART001.fasta').write_text('>SEQ1 synthetic record\nACGTNN\n')
     (run_out / 'report/SART001.iupac.fasta').write_text('>OTHER\nAAAA\n')
     events = tmp_path / 'events'
     env = dict(clean_env(), SCRIPT_DIR=str(SARS), INTEGRATION_HELPER=str(HELPER),
-               SARSSEQ_MASTER_CSV=str(master), RUN='SART001', RUN_OUT=str(run_out),
+               SARSSEQ_MASTER_CSV=str(master), SARSSEQ_METADATA_CSV=str(metadata), RUN='SART001', RUN_OUT=str(run_out),
                LOCAL_UPLOAD_RUN=str(run_out), MASTER_WORKFLOW='fastq',
                VALIDATION_FLAG='', OFFLINE_MODE='false', SKIP_RESULTS_MOVE='false',
                SMB_HOST='//unused/share', SMB_AUTH='unused-auth', SMB_DIR='results',
@@ -293,6 +294,7 @@ def test_skip_controls_still_publish_qc_without_master_or_fasta(run_env, kind, s
     else:
         env['SARSSEQ_MASTER_UPDATE'] = 'auto'
         env.pop('SARSSEQ_MASTER_CSV')
+        env.pop('SARSSEQ_METADATA_CSV')
     result = run_tail(kind, env)
     assert result.returncode == 0, result.stdout + result.stderr
     assert master.read_bytes() == before

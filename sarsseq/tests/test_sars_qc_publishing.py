@@ -14,12 +14,13 @@ UPDATER = Path(__file__).resolve().parents[1] / 'master_csv/update_master.py'
 def publishing(tmp_path, qc_smb_env):
     master = tmp_path / 'master.csv'
     master.write_text('Prove_LW_ID;NGS_LW_ID\n001;SEQ1\n')
-    (tmp_path / 'NGS_PREP_SC2_report.csv').write_text('Prove_LW_ID;NGS_LW_ID\n001;SEQ1\n')
+    metadata = tmp_path / 'NGS_PREP_SC2_report.csv'
+    metadata.write_text('Prove_LW_ID;NGS_LW_ID\n001;SEQ1\n')
     report = tmp_path / 'run.csv'
     report.write_text('Sample;RunID\nSEQ1;SYNTHETIC\n')
     output = tmp_path / 'run_qc.html'
     env = {key: value for key, value in os.environ.items() if not key.startswith('SARSSEQ_')}
-    env.update(qc_smb_env, SARSSEQ_MASTER_UPDATE='true', SARSSEQ_MASTER_CSV=str(master))
+    env.update(qc_smb_env, SARSSEQ_MASTER_UPDATE='true', SARSSEQ_MASTER_CSV=str(master), SARSSEQ_METADATA_CSV=str(metadata))
     command = [sys.executable, str(UPDATER), '--workflow', 'fastq', '--report', str(report)]
     flags = ['--qc-output', str(output), '--qc-smb-share', '//unused/share',
              '--qc-smb-dir', 'validation', '--qc-smb-auth', env['QC_TEST_AUTH']]

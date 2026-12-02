@@ -143,7 +143,7 @@ source("C:/path/to/backfill_master_once.R", encoding = "UTF-8")
 
 backfill_master(
   master   = "N:/path/to/INF/master.csv",
-  metadata = "N:/path/to/INF/NGS_PREP_INF_report.csv",
+  metadata = "V:/Prod/FromSecure/LW_Datauttrekk/NGS_PREP_INF_report.csv",
   results  = "C:/path/to/historical_results.csv",
   output   = "C:/path/to/master.backfill.csv"
 )
@@ -250,41 +250,34 @@ Validation runs always skip updates. `FLUSEQ_MASTER_UPDATE=auto` enables updates
 only when a master/metadata location is configured. The standalone update tool
 defaults to `auto` when the variable is unset.
 
-For now, place `NGS_PREP_INF_report.csv` in the same directory as `master.csv`.
-Metadata defaults to that directory for both mounted files and SMB transfers.
-No separate metadata location needs to be configured.
+Both human wrappers download `NGS_PREP_INF_report.csv` from
+`//pos1-fhi-svm01.fhi.no/Dataanalayse`, directory `Prod/FromSecure/LW_Datauttrekk`.
+This also applies when the master is mounted. The share name is spelled `Dataanalayse`.
+The shared defaults live in [the updater](bin/update_master_csv.py).
 
-For mounted files:
+To use a mounted master, set its path in the wrapper's launch environment.
 
 ```bash
 export FLUSEQ_MASTER_CSV='/mnt/n/Virologi/NGS/1-NGS-Analyser/2-Utvikling/Seksjons for Influensa og andre luftveisvirus - NGS analysis database/data/INF/master.csv'
 ```
 
-The mount path is an example and must match the server's mounts. For the
-existing `smbclient` setup, the wrappers use the shared-directory defaults.
-
-The master defaults to share `//pos1-fhi-svm01.fhi.no/styrt`, based on the existing
-wrappers, and directory
+The mount path is an example. The default master SMB share is
+`//pos1-fhi-svm01.fhi.no/styrt` and the directory is
 `Virologi/NGS/1-NGS-Analyser/2-Utvikling/Seksjons for Influensa og andre luftveisvirus - NGS analysis database/data/INF`.
-Metadata inherits the configured master share and directory. When the separate
-export location is available, set `FLUSEQ_METADATA_CSV` for a mounted file, or
-both `FLUSEQ_METADATA_SMB_SHARE` and `FLUSEQ_METADATA_SMB_DIR` for SMB (for example,
-directory `Prod/FromSecure/LW_Datauttrekk` on the confirmed share). Explicit
-metadata settings take precedence over the shared-directory default; unset any
-old metadata path/share/directory overrides to use that default. Either CSV may
-independently use a mounted path or SMB.
+An explicit `FLUSEQ_METADATA_CSV` selects a local or mounted extract. Remove
+any metadata overrides pointing to an old copy to use the LabWare defaults.
 
 | Environment variable | Default / purpose |
 | --- | --- |
 | `FLUSEQ_MASTER_UPDATE` | `true` in wrappers, `auto` for the standalone tool; accepts `auto`, `true`, or `false` |
 | `FLUSEQ_MASTER_CSV` | Mounted master path; overrides master SMB settings |
-| `FLUSEQ_METADATA_CSV` | Defaults beside the mounted master unless a metadata SMB share is set; an explicit path overrides metadata SMB settings |
+| `FLUSEQ_METADATA_CSV` | Explicit local or mounted extract, taking precedence over metadata SMB settings |
 | `FLUSEQ_MASTER_SMB_SHARE` | `//pos1-fhi-svm01.fhi.no/styrt` |
 | `FLUSEQ_MASTER_SMB_DIR` | Master directory above |
 | `FLUSEQ_MASTER_SMB_NAME` | `master.csv` |
-| `FLUSEQ_METADATA_SMB_SHARE` | Same share as the master unless overridden |
-| `FLUSEQ_METADATA_SMB_DIR` | Same directory as the master unless overridden |
-| `FLUSEQ_METADATA_SMB_NAME` | `NGS_PREP_INF_report.csv`; also used beside a mounted master |
+| `FLUSEQ_METADATA_SMB_SHARE` | `//pos1-fhi-svm01.fhi.no/Dataanalayse` |
+| `FLUSEQ_METADATA_SMB_DIR` | `Prod/FromSecure/LW_Datauttrekk` |
+| `FLUSEQ_METADATA_SMB_NAME` | `NGS_PREP_INF_report.csv` |
 | `FLUSEQ_MASTER_SMB_AUTH` | `/home/ngs/.smbcreds` |
 | `FLUSEQ_METADATA_SMB_AUTH` | Same as master auth unless overridden |
 | `FLUSEQ_MASTER_NONEMPTY_REPORT` | `false`; set `true` to preserve old values for empty report cells |
@@ -571,5 +564,10 @@ synthetic CSVs and mocked SMB transfers:
 pytest -q tests/test_master_csv_configuration.py tests/test_master_csv_identifiers.py tests/test_master_fasta.py tests/test_qc_report.py
 ```
 
-Live shared-drive access and the real LabWare/master exports still require a
-server-side acceptance run with the metadata file beside the master.
+On `up-ngs-4`, run the read-only identifier check as `ngs` from the repository
+root to verify that the production master and LabWare extract can be read.
+Exit code 2 indicates that the check found conflicting identifiers.
+
+```bash
+FLUSEQ_MASTER_UPDATE=true python3 fluseq/master_csv/bin/update_master_csv.py --workflow fastq --check-identifiers
+```

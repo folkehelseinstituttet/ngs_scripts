@@ -39,7 +39,6 @@ master. It never infers approval from a QC report or a master-cell label.
 NGS analysis database/data/
   SC2/
     master.csv
-    NGS_PREP_SC2_report.csv
     master.fasta
     config.json                 # supplied by the review solution
     reviews/                    # existing immutable review history
@@ -51,8 +50,11 @@ NGS analysis database/data/
 ```
 
 For mounted SC2 access, set `SARSSEQ_MASTER_CSV` to the full master filename.
-Metadata defaults to `NGS_PREP_SC2_report.csv` beside it; set
-`SARSSEQ_METADATA_CSV` when stored elsewhere. The shared FASTA archive is always
+The wrappers read `NGS_PREP_SC2_report.csv` (SARS) and `NGS_PREP_INF_report.csv`
+(human flu) from `//pos1-fhi-svm01.fhi.no/Dataanalayse`, directory
+`Prod/FromSecure/LW_Datauttrekk`, including when the master is mounted.
+Set `SARSSEQ_METADATA_CSV` or `FLUSEQ_METADATA_CSV` for an explicit local extract.
+The shared FASTA archive is always
 `master.fasta` beside the master CSV. SMB settings and credential paths are
 listed in [master configuration](master_csv/README.md#production-csv-configuration).
 
@@ -105,7 +107,7 @@ directory with the deployment account before enabling production runs.
 1. Copy the deployed SC2 master, metadata, archive and matching review store to
    a protected test directory. Keep identifiers as text. Use a completed run
    report plus its FASTA; do not concatenate the duplicate report variants.
-2. Point `SARSSEQ_MASTER_CSV` and, if needed, `SARSSEQ_METADATA_CSV` at these copies.
+2. Point `SARSSEQ_MASTER_CSV` and `SARSSEQ_METADATA_CSV` at these copies.
    Run `update_master.py --workflow fastq|fasta --report ... --fasta ...
    --qc-output .../RUN_qc.html`. Check IDs, metadata precedence, CSV/FASTA backups,
    qPCR context and absent SC2 metrics. Repeat the same input: master files should

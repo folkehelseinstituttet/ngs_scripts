@@ -24,6 +24,9 @@ MASTER_DIR = (
     "Seksjons for Influensa og andre luftveisvirus - NGS analysis database/data/INF"
 )
 
+LABWARE_SHARE = "//pos1-fhi-svm01.fhi.no/Dataanalayse"
+LABWARE_DIR = "Prod/FromSecure/LW_Datauttrekk"
+
 
 def smb_quote(value):
     value = str(value)
@@ -90,7 +93,7 @@ class SMB:
 
 def configuration(environ, validation="", *, prefix="FLUSEQ", master_share=MASTER_SHARE,
                   master_directory=MASTER_DIR, metadata_name="NGS_PREP_INF_report.csv",
-                  metadata_candidates=()):
+                  metadata_candidates=(), metadata_share=LABWARE_SHARE, metadata_directory=LABWARE_DIR):
     def setting(name, default=None):
         return environ.get(f"{prefix}_{name}", default)
 
@@ -121,8 +124,8 @@ def configuration(environ, validation="", *, prefix="FLUSEQ", master_share=MASTE
     master_share = setting("MASTER_SMB_SHARE", master_share)
     master_directory = setting("MASTER_SMB_DIR", master_directory)
     metadata = setting("METADATA_CSV") or None
-    metadata_share = setting("METADATA_SMB_SHARE") or None
-    # Until a separate export location is configured, read metadata beside the master.
+    metadata_share = setting("METADATA_SMB_SHARE") or metadata_share
+    # Profiles with master-relative metadata may also discover it beside a mounted master.
     if master and not metadata and not metadata_share:
         candidates = [Path(master).with_name(name) for name in metadata_names]
         if len(candidates) > 1:
@@ -148,7 +151,7 @@ def configuration(environ, validation="", *, prefix="FLUSEQ", master_share=MASTE
         ),
         "metadata_smb": None if metadata else SMB(
             metadata_share or master_share,
-            setting("METADATA_SMB_DIR", master_directory), metadata_auth,
+            setting("METADATA_SMB_DIR", metadata_directory or master_directory), metadata_auth,
         ),
         "master_name": master_name,
         "metadata_name": metadata_name,
@@ -164,6 +167,7 @@ def profile_configuration(environ, validation="", profile="human"):
     if profile == "avian":
         return configuration(
             environ, validation, prefix="AVIANSEQ", master_directory=MASTER_DIR + "-AVIAN",
+            metadata_share=None, metadata_directory=None,
             metadata_name="metadata.csv", metadata_candidates=("metadata.csv", "metadata.xls", "metadata.xlsx"),
         )
     return configuration(environ, validation)

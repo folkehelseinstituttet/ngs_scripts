@@ -230,9 +230,9 @@ def test_output_collisions_rejected(tmp_path):
 
 def test_updater_uses_fresh_metadata_and_rebuilds_on_noop(tmp_path):
     master = csv_file(tmp_path / 'master.csv', [], ['Prove_LW_ID'])
-    csv_file(tmp_path / 'NGS_PREP_SC2_report.csv', [{'Prove_LW_ID': 'P001', 'NGS_LW_ID': '001', 'PCR_triplex_SC2_CT': '23,16'}])
+    metadata = csv_file(tmp_path / 'NGS_PREP_SC2_report.csv', [{'Prove_LW_ID': 'P001', 'NGS_LW_ID': '001', 'PCR_triplex_SC2_CT': '23,16'}])
     source = csv_file(tmp_path / 'run.csv', [sample()])
-    config, _ = updater.configuration({'SARSSEQ_MASTER_CSV': str(master)})
+    config, _ = updater.configuration({'SARSSEQ_MASTER_CSV': str(master), 'SARSSEQ_METADATA_CSV': str(metadata)})
     output = tmp_path / 'run_qc.html'
     stats = updater.update(config, source, 'fastq', qc_output=output)
     assert stats['written']

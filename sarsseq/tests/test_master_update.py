@@ -32,7 +32,8 @@ def inputs(tmp_path):
 
 
 def local_config(master):
-    config, reason = updater.configuration({'SARSSEQ_MASTER_CSV': str(master)})
+    config, reason = updater.configuration({'SARSSEQ_MASTER_CSV': str(master),
+                                            'SARSSEQ_METADATA_CSV': str(master.with_name(updater.METADATA_NAME))})
     assert reason is None
     return config
 
@@ -156,14 +157,15 @@ def test_sc2_defaults_are_isolated_from_influenza(smb_environ):
     assert config['master_smb'].directory == (
         'Virologi/NGS/1-NGS-Analyser/2-Utvikling/'
         'Seksjons for Influensa og andre luftveisvirus - NGS analysis database/data/SC2')
-    assert config['metadata_smb'].directory == config['master_smb'].directory
+    assert config['metadata_smb'].share == '//pos1-fhi-svm01.fhi.no/Dataanalayse'
+    assert config['metadata_smb'].directory == 'Prod/FromSecure/LW_Datauttrekk'
     assert config['master_name'] == 'master.csv'
     assert config['metadata_name'] == 'NGS_PREP_SC2_report.csv'
     assert updater.storage.MASTER_DIR.endswith('/INF')
 
 
 @pytest.mark.parametrize('separate_metadata', [False, True])
-def test_smb_overrides_inherit_or_separate_metadata(smb_environ, separate_metadata):
+def test_custom_master_is_independent_of_metadata_location(smb_environ, separate_metadata):
     env = {**smb_environ, 'SARSSEQ_MASTER_SMB_SHARE': '//custom/share',
            'SARSSEQ_MASTER_SMB_DIR': 'custom SC2', 'SARSSEQ_MASTER_SMB_NAME': 'database.csv'}
     if separate_metadata:
@@ -171,8 +173,8 @@ def test_smb_overrides_inherit_or_separate_metadata(smb_environ, separate_metada
                    SARSSEQ_METADATA_SMB_NAME='metadata.csv')
     config, _ = updater.configuration(env)
     assert config['master_smb'].directory == 'custom SC2'
-    assert config['metadata_smb'].share == ('//metadata/share' if separate_metadata else '//custom/share')
-    assert config['metadata_smb'].directory == ('exports' if separate_metadata else 'custom SC2')
+    assert config['metadata_smb'].share == ('//metadata/share' if separate_metadata else '//pos1-fhi-svm01.fhi.no/Dataanalayse')
+    assert config['metadata_smb'].directory == ('exports' if separate_metadata else 'Prod/FromSecure/LW_Datauttrekk')
     assert config['metadata_name'] == ('metadata.csv' if separate_metadata else 'NGS_PREP_SC2_report.csv')
 
 
@@ -181,7 +183,7 @@ def test_mixed_mounted_and_smb_sources(inputs, smb_environ, local_kind):
     master, metadata, _ = inputs
     env = dict(smb_environ)
     if local_kind == 'master':
-        env.update(SARSSEQ_MASTER_CSV=str(master), SARSSEQ_METADATA_SMB_SHARE='//metadata/share')
+        env['SARSSEQ_MASTER_CSV'] = str(master)
     else:
         env['SARSSEQ_METADATA_CSV'] = str(metadata)
     config, _ = updater.configuration(env)
@@ -203,7 +205,8 @@ def test_same_mounted_master_and_metadata_rejected(inputs, tmp_path, link):
 
 def test_same_remote_master_and_metadata_rejected(smb_environ):
     with pytest.raises(ValueError, match='separate SMB files'):
-        updater.configuration({**smb_environ, 'SARSSEQ_METADATA_SMB_NAME': 'master.csv'})
+        updater.configuration({**smb_environ, 'SARSSEQ_METADATA_SMB_SHARE': updater.MASTER_SHARE,
+                               'SARSSEQ_METADATA_SMB_DIR': updater.MASTER_DIR, 'SARSSEQ_METADATA_SMB_NAME': 'master.csv'})
 
 
 @pytest.mark.parametrize('name', ['../master.csv', 'bad;name.csv', 'bad"name.csv', '*.csv'])
@@ -404,9 +407,9 @@ def test_smb_command_quotes_spaces_and_rejects_success_status_errors(monkeypatch
 
 
 def test_cli_configuration_access_update_and_failure(inputs):
-    master, _, report = inputs
+    master, metadata, report = inputs
     env = {k: v for k, v in os.environ.items() if not k.startswith('SARSSEQ_')}
-    env['SARSSEQ_MASTER_CSV'] = str(master)
+    env.update(SARSSEQ_MASTER_CSV=str(master), SARSSEQ_METADATA_CSV=str(metadata))
     command = [sys.executable, str(SCRIPT), '--workflow', 'fastq']
     before = master.read_bytes()
     for check in ('--check-config', '--check-access'):

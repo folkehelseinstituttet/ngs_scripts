@@ -196,9 +196,9 @@ def test_merge_creates_qc_with_new_metadata_and_regenerates_on_retry(qc, tmp_pat
     updater = importlib.import_module("update_master_csv")
     master = tmp_path / "master.csv"
     master.write_text("Key\n")
-    write_csv(tmp_path / "NGS_PREP_INF_report.csv", [{"RekvNr": "0008", "Prove_LW_ID": "P0008", "NGS_LW_ID": "001", "PCR_H1_Res": "Påvist"}], ";")
+    metadata = write_csv(tmp_path / "NGS_PREP_INF_report.csv", [{"RekvNr": "0008", "Prove_LW_ID": "P0008", "NGS_LW_ID": "001", "PCR_H1_Res": "Påvist"}], ";")
     source = write_csv(tmp_path / "run.csv", [sample()])
-    config, _ = updater.configuration({"FLUSEQ_MASTER_CSV": str(master)})
+    config, _ = updater.configuration({"FLUSEQ_MASTER_CSV": str(master), "FLUSEQ_METADATA_CSV": str(metadata)})
     output = tmp_path / "run_qc.html"
     stats = updater.update(config, source, "fastq", output)
     assert stats["written"]
@@ -226,7 +226,9 @@ def test_smb_merge_and_verified_qc_upload(qc, tmp_path, workflow, corrupt_upload
     (remote / "master").mkdir(parents=True)
     (remote / "results").mkdir()
     (remote / "master/master.csv").write_text("Key\n")
-    write_csv(remote / "master/NGS_PREP_INF_report.csv", [
+    extracts = remote / "Prod/FromSecure/LW_Datauttrekk"
+    extracts.mkdir(parents=True)
+    write_csv(extracts / "NGS_PREP_INF_report.csv", [
         {"RekvNr": "0008", "Prove_LW_ID": "P0008", "NGS_LW_ID": "001", "PCR_H1_Res": "Påvist"}], ";")
     source = write_csv(tmp_path / "run.csv", [sample(OriginalName="0008")])
     run_fasta = tmp_path / "run.fasta"
@@ -239,8 +241,13 @@ def test_smb_merge_and_verified_qc_upload(qc, tmp_path, workflow, corrupt_upload
     smbclient.write_text(f"#!{sys.executable}\n" + '''
 import os, pathlib, shlex, shutil, sys
 args = sys.argv[1:]
-root = pathlib.Path(os.environ['MOCK_SMB_ROOT']) / args[args.index('-D') + 1]
+directory = args[args.index('-D') + 1]
+root = pathlib.Path(os.environ['MOCK_SMB_ROOT']) / directory
 verb, *values = shlex.split(args[args.index('-c') + 1])
+if directory == 'Prod/FromSecure/LW_Datauttrekk':
+    assert args[0] == '//pos1-fhi-svm01.fhi.no/Dataanalayse' and verb == 'get'
+else:
+    assert args[0] == '//mock/share'
 if verb == 'get':
     if not (root / values[0]).exists():
         print('NT_STATUS_OBJECT_NAME_NOT_FOUND', file=sys.stderr)

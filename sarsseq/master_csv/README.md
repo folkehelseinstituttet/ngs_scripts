@@ -34,12 +34,9 @@ checkout. Site acceptance is explicitly separate from the completed local tests.
   schema reference, not a snapshot of the production `data/SC2/master.csv`.
   Extra master, metadata and report columns are appended without dropping data.
 
-The configured production destinations are
-`…/NGS analysis database/data/SC2/master.csv`,
-`…/NGS analysis database/data/SC2/NGS_PREP_SC2_report.csv`, and
-`…/NGS analysis database/data/SC2/master.fasta`. All three locations are now
-used by the production updater. The preview still requires
-explicit local paths and has no network or production-write behavior.
+The production updater maintains `master.csv` and `master.fasta` in
+`…/NGS analysis database/data/SC2/`. It reads `NGS_PREP_SC2_report.csv`
+from the LabWare export share. The preview accepts explicit local paths.
 
 ## Metadata and identifiers
 
@@ -218,7 +215,9 @@ SARS configuration and a SARS table merger; Influenza's defaults are unchanged.
 SARS reads only `SARSSEQ_*` settings, so existing `FLUSEQ_*` variables do not
 redirect its updates.
 
-The default SMB share is `//pos1-fhi-svm01.fhi.no/styrt`. Its default directory is:
+The LabWare share and directory defaults live in the [shared updater](../../fluseq/master_csv/bin/update_master_csv.py).
+The SC2 updater supplies the extract filename and master directory.
+The master uses `//pos1-fhi-svm01.fhi.no/styrt` and the following directory.
 
 ```text
 Virologi/NGS/1-NGS-Analyser/2-Utvikling/Seksjons for Influensa og andre luftveisvirus - NGS analysis database/data/SC2
@@ -228,13 +227,13 @@ Virologi/NGS/1-NGS-Analyser/2-Utvikling/Seksjons for Influensa og andre luftveis
 | --- | --- |
 | `SARSSEQ_MASTER_UPDATE` | `true` in both wrappers, `auto` for the standalone updater; `true` enables the default SMB destination, `false` skips updates |
 | `SARSSEQ_MASTER_CSV` | Existing mounted master CSV; takes precedence over master SMB settings |
-| `SARSSEQ_METADATA_CSV` | Explicit mounted metadata CSV; otherwise defaults beside a mounted master unless a metadata SMB share is set |
+| `SARSSEQ_METADATA_CSV` | Explicit local or mounted extract, taking precedence over metadata SMB settings |
 | `SARSSEQ_MASTER_SMB_SHARE` | Share above |
 | `SARSSEQ_MASTER_SMB_DIR` | SC2 directory above |
 | `SARSSEQ_MASTER_SMB_NAME` | `master.csv` |
-| `SARSSEQ_METADATA_SMB_SHARE` | Inherits the master share |
-| `SARSSEQ_METADATA_SMB_DIR` | Inherits the master directory |
-| `SARSSEQ_METADATA_SMB_NAME` | `NGS_PREP_SC2_report.csv`; also used beside a mounted master |
+| `SARSSEQ_METADATA_SMB_SHARE` | `//pos1-fhi-svm01.fhi.no/Dataanalayse` |
+| `SARSSEQ_METADATA_SMB_DIR` | `Prod/FromSecure/LW_Datauttrekk` |
+| `SARSSEQ_METADATA_SMB_NAME` | `NGS_PREP_SC2_report.csv` |
 | `SARSSEQ_MASTER_SMB_AUTH` | `/home/ngs/.smbcreds` |
 | `SARSSEQ_METADATA_SMB_AUTH` | Inherits the master authentication file |
 | `SARSSEQ_MASTER_NONEMPTY_REPORT` | `false`; `true` preserves old values for blank report cells |
@@ -293,9 +292,8 @@ SARSSEQ_MASTER_UPDATE=true python3 sarsseq/master_csv/update_master.py \
 ```
 
 Use `--workflow fasta` for FASTA reports. Each input can independently use a
-mounted path or SMB. For a mounted master and remote metadata, explicitly set
-`SARSSEQ_METADATA_SMB_SHARE` and, if needed, `SARSSEQ_METADATA_SMB_DIR`. An
-explicit `SARSSEQ_METADATA_CSV` takes precedence over those SMB settings.
+mounted path or SMB. A mounted master also uses the LabWare share by default.
+Remove metadata overrides pointing to the old copy to use this default.
 
 `--check-config` verifies local file paths and, where needed, the SMB executable
 and credential-file existence. It does not connect to the server.

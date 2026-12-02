@@ -130,7 +130,7 @@ FLUSEQ_MASTER_UPDATE=false bash /home/ngs/ngs_scripts/fluseq/fluseq_wrapper.sh \
   -r INF077 -a influensa -s Ses2526 -y 2026
 ```
 
-Place `NGS_PREP_INF_report.csv` beside the master as described in
+The wrappers read `NGS_PREP_INF_report.csv` from the `Dataanalayse` share as described in
 [master_csv/README.md](master_csv/README.md). When merging is disabled or skipped
 for validation, the QC report still contains run measurements and explicitly
 marks the master comparison as unavailable.
