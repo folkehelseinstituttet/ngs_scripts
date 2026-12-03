@@ -340,3 +340,21 @@ def test_wrapper_passes_workflow_and_qc_destinations(wrapper, tmp_path):
     assert result.returncode == 0, result.stderr
     args = result.stdout.splitlines()
     assert args[args.index("--qc-smb-dir") + 1] == "analysis"
+
+
+def test_new_fastq_segment_evidence_drives_wrapper_review(qc, tmp_path):
+    run = write_csv(tmp_path / "run.csv", [sample(Internal_Barcode_Mode="audit")])
+    sidecar = run.with_name("run_segment_qc.tsv")
+    write_csv(sidecar, [
+        {"RunID": "DEMO", "Sample": "001", "Segment": seg, "Mixed_Sites": "3" if seg == "NA" else "0",
+         "Mixed_Sites_Status": "Review" if seg == "NA" else "Within limit", "Mixed_Sites_Source": "FASTA",
+         "Relative_Reads_Status": "Review" if seg == "MP" else "Within limit", "Relative_Reads_Pct": "0.01"}
+        for seg in qc.SEGMENTS], delimiter="\t")
+    report = qc.build_report(run)
+    row = report["samples"][0]
+    assert row["high_mixed_segments"] == ["NA"]
+    assert row["low_relative_read_segments"] == ["MP"]
+    assert row["mixed_sites"]["NA"]["value"] == 3
+    assert row["internal_barcode"]["Mode"] == "audit"
+    html = qc.render(report, (BIN / "templates/report_qc.html").read_text())
+    assert "3+ for HA/NA, 4+ for other segments" in html

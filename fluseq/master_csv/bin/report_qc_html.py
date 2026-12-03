@@ -60,8 +60,33 @@ def read_csv(path, workflow="fastq"):
     return fields, rows, hashlib.sha256(raw).hexdigest()
 
 
+def read_segment_qc(report, rows):
+    path = report.with_name(report.stem + "_segment_qc.tsv")
+    if not path.exists():
+        return {}
+    expected = {r["Sample"]: r.get("RunID", "") for r in rows}
+    evidence = {}
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        required = {"RunID", "Sample", "Segment", "Mixed_Sites", "Mixed_Sites_Status",
+                    "Mixed_Sites_Source", "Relative_Reads_Pct", "Relative_Reads_Status"}
+        if not required.issubset(reader.fieldnames or []):
+            raise ValueError(f"Incomplete segment QC header in {path.name}")
+        for row in reader:
+            sample, seg = row["Sample"], row["Segment"]
+            if sample not in expected or seg not in SEGMENTS or (expected[sample] and expected[sample] != row["RunID"]):
+                raise ValueError(f"Segment QC and run CSV identifiers disagree in {path.name}")
+            group = evidence.setdefault(sample, {})
+            if seg in group:
+                raise ValueError(f"Duplicate segment QC for {sample} {seg}")
+            group[seg] = row
+    if set(evidence) != set(expected) or any(set(g) != set(SEGMENTS) for g in evidence.values()):
+        raise ValueError(f"Missing sample or segment QC in {path.name}")
+    return evidence
+
+
 def summarise_sample(row, fields, master_row=None, coverage_threshold=80, mixed_threshold=4, noise_threshold=0.09,
-                     qpcr_column=None):
+                     qpcr_column=None, segment_qc=None):
     cov = {seg: coverage(row, seg) for seg in SEGMENTS}
     raw_qc = clean(row.get("NGS_QC_Sum"))
     # Only an explicitly empty summary is a known no-flag result. NA is unavailable.
@@ -103,9 +128,24 @@ def summarise_sample(row, fields, master_row=None, coverage_threshold=80, mixed_
         reasons.append("qPCR comparison: " + qpcr["status"])
     mixed = {seg: mixed_sites(row, seg) for seg in SEGMENTS}
     high_mixed = [seg for seg, data in mixed.items() if data["value"] is not None and data["value"] > mixed_threshold]
+    low_relative = []
+    if segment_qc:
+        high_mixed = []
+        for seg, evidence in segment_qc.items():
+            value = number(evidence["Mixed_Sites"])
+            mixed[seg]["value"] = int(value) if value is not None else None
+            if value is not None:
+                mixed[seg]["sources"][evidence["Mixed_Sites_Source"] + " segment count"] = str(int(value))
+            if evidence["Mixed_Sites_Status"] == "Review":
+                high_mixed.append(seg)
+            if evidence["Relative_Reads_Status"] == "Review":
+                low_relative.append(seg)
+        if low_relative:
+            reasons.append("Low pool-relative reads: " + ", ".join(
+                f"{seg} ({segment_qc[seg]['Relative_Reads_Pct']}%)" for seg in low_relative))
     inconsistent_mixed = [seg for seg, data in mixed.items() if data["conflict"] or data["invalid"]]
     if high_mixed:
-        reasons.append(f"Mixed sites >{mixed_threshold}: " + ", ".join(f"{seg} ({mixed[seg]['value']})" for seg in high_mixed))
+        reasons.append(("Mixed-site review: " if segment_qc else f"Mixed sites >{mixed_threshold}: ") + ", ".join(f"{seg} ({mixed[seg]['value']})" for seg in high_mixed))
     if inconsistent_mixed:
         reasons.append("Conflicting or invalid mixed-site fields: " + ", ".join(inconsistent_mixed))
     events, indel_assessed = indels(row)
@@ -170,6 +210,9 @@ def summarise_sample(row, fields, master_row=None, coverage_threshold=80, mixed_
         "master_key": clean(lookup(master_row or {}, "Prove_LW_ID")),
         "mixed_sites": mixed,
         "high_mixed_segments": high_mixed,
+        "low_relative_read_segments": low_relative,
+        "internal_barcode": {key[len("Internal_Barcode_"):]: clean(value) or "Unavailable"
+                             for key, value in row.items() if key.startswith("Internal_Barcode_")},
         "low_coverage_segments": low,
         "missing_coverage_segments": missing,
         "indels": events,
@@ -202,9 +245,10 @@ def build_report(path, master_rows=None, workflow="fastq", coverage_threshold=80
     if number(str(noise_threshold)) is None:
         raise ValueError("Noise threshold must be finite and non-negative")
     fields, rows, digest = read_csv(path, workflow)
+    evidence = read_segment_qc(path, rows) if workflow == "fastq" else {}
     index = master_index(master_rows or [], workflow)
     samples = [summarise_sample(row, fields, master_match(row, index, workflow), coverage_threshold, mixed_threshold,
-                                noise_threshold, qpcr_column) for row in rows]
+                                noise_threshold, qpcr_column, evidence.get(row["Sample"])) for row in rows]
     metadata = {
         column: sorted({clean(row.get(column)) for row in rows if clean(row.get(column))})
         for column in ("RunID", "Instrument ID", "Date", "Release Version")
@@ -278,6 +322,7 @@ def build_report(path, master_rows=None, workflow="fastq", coverage_threshold=80
         "summary_text": text,
         "rules": {
             "coverage_threshold_percent": coverage_threshold,
+            "pipeline_segment_qc": bool(evidence),
             "mixed_sites_threshold": mixed_threshold,
             "noise_threshold": noise_threshold,
             "qpcr_positive": "Explicit subtype labels" if qpcr_column else "Påvist or P vist (case-insensitive, whitespace normalized); Ikke påvist or Ikke p vist is negative",
@@ -355,7 +400,7 @@ def render(report, template):
             value = sample["coverage"][seg]
             level = "missing" if value is None else ("good" if value >= threshold else "review")
             mixed = sample["mixed_sites"][seg]["value"]
-            mixed_level = "missing" if mixed is None else ("review" if mixed > mixed_threshold else "good")
+            mixed_level = "missing" if mixed is None else ("review" if seg in sample["high_mixed_segments"] else "good")
             title = (
                 f"{seg}: coverage {fmt(value, '%')}; mixed sites {fmt(mixed)}; IRMA reads {fmt(sample['segment_reads'][seg])}"
             )
@@ -391,6 +436,9 @@ def render(report, template):
             "IRMA read flow": "; ".join(f"{key}: {fmt(value, precision=5)}" for key, value in sample["irma"].items())
             or "Unavailable",
         }
+        if sample["internal_barcode"]:
+            info["Native V14 internal barcode screen"] = ", ".join(
+                f"{key.replace('_', ' ')}: {value}" for key, value in sample["internal_barcode"].items())
         if sample["reassortment_reasons"]:
             info["Reassortment reasons"] = sample["reassortment_reasons"]
         if sample["closest_subclade"] and sample["closest_subclade"] != sample["subclade"]:
@@ -440,7 +488,8 @@ def render(report, template):
         for seg, values in report["segments"].items()
     )
     reported = report["counts"]["reported_qc"]
-    finding_labels = {"mismatch": "qPCR mismatch", "mixed": f"Mixed sites >{mixed_threshold}",
+    mixed_rule = "3+ for HA/NA, 4+ for other segments" if rules["pipeline_segment_qc"] else f">{mixed_threshold}"
+    finding_labels = {"mismatch": "qPCR mismatch", "mixed": f"Mixed sites {mixed_rule}",
                       "coverage": f"Coverage <{threshold:g}%", "missing": "Missing coverage",
                       "indels": "Indels / frameshifts", "noise": f"IRMA noise >{noise_threshold:g}",
                       "failed": "No subtype call", "other": "Other reported QC"}
@@ -459,7 +508,7 @@ def render(report, template):
         "REVIEW": str(sum(s["qc_status"] != "No flags" for s in samples)),
         "WORKFLOW": esc(report["workflow"].upper()),
         "COVERAGE_THRESHOLD": f"{threshold:g}",
-        "MIXED_THRESHOLD": str(mixed_threshold),
+        "MIXED_RULE": esc(mixed_rule),
         "NOISE_THRESHOLD": f"{noise_threshold:g}",
         "TRIAGE": "".join(f'<button type="button" class="triage" data-finding="{key}"><strong>{report["counts"]["flags"][key]}</strong>{esc(label)}</button>' for key, label in finding_labels.items()),
         "FINDING_OPTIONS": "".join(f'<option value="{key}">{esc(label)}</option>' for key, label in finding_labels.items()),

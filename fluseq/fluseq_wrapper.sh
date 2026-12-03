@@ -45,6 +45,9 @@ usage() {
     echo "  -v VALIDATION      Specify validation flag (e.g., VER)"
     echo "  -t                 Suppress Teams notifications for testing (pipeline still runs)"
     echo "  -b BRANCH          Pipeline branch/tag to use (default: master)"
+    echo "  FLUSEQ_PIPELINE_DIR  Local FLUSEQ checkout for a test run (overrides -b)"
+    echo "  FLUSEQ_NATIVE_BARCODE_MODE  filter (default), audit, or off with compatible pipeline versions"
+    echo "  FLUSEQ_SAMPLES_DIR   Use an existing demultiplexed fastq_pass directory"
     echo "  -P PATH            PCR JSON file or directory (default: /mnt/tempdata/influensa_db/flu_seq_db/pcr-primers)"
     echo "  -M                 Skip master CSV and FASTA updates (e.g., for testing)"
     echo "  Master updates default to enabled; FLUSEQ_MASTER_UPDATE=false also disables them (see master_csv/README.md)"
@@ -107,6 +110,18 @@ if [[ ! "$PIPELINE_BRANCH" =~ ^[A-Za-z0-9._/-]+$ || "$PIPELINE_BRANCH" == *..* ]
     exit 1
 fi
 
+# Resolve user-supplied paths before changing the launch directory.
+if [[ -n "${FLUSEQ_PIPELINE_DIR:-}" ]]; then
+    FLUSEQ_PIPELINE_DIR=$(cd -- "$FLUSEQ_PIPELINE_DIR" && pwd)
+    [[ -f "$FLUSEQ_PIPELINE_DIR/main.nf" && -f "$FLUSEQ_PIPELINE_DIR/nextflow.config" ]] || {
+        echo "ERROR: FLUSEQ_PIPELINE_DIR must point to a Nextflow pipeline checkout" >&2
+        exit 1
+    }
+fi
+if [[ -n "${FLUSEQ_SAMPLES_DIR:-}" ]]; then
+    FLUSEQ_SAMPLES_DIR=$(cd -- "$FLUSEQ_SAMPLES_DIR" && pwd)
+fi
+
 if [ -e "$HOME/$RUN" ]; then
     echo "ERROR: Working output already exists: $HOME/$RUN"
     echo "Move or remove it before starting a new run."
@@ -122,7 +137,7 @@ echo "Agens: $AGENS"
 echo "Season: $SEASON"
 echo "Year: $YEAR"
 echo "Validation Flag: $VALIDATION_FLAG"
-echo "Pipeline branch: $PIPELINE_BRANCH"
+echo "Pipeline source: ${FLUSEQ_PIPELINE_DIR:-$PIPELINE_BRANCH}"
 
 # Validate master-merge configuration before downloads and analysis.
 MASTER_CSV_TOOLS="${FLUSEQ_MASTER_TOOLS:-$SCRIPT_DIR/master_csv}"
@@ -202,7 +217,10 @@ mget *
 EOF
 
 ## Set up databases
-SAMPLEDIR=$(find "$TMP_DIR/$RUN" -type d -path "*X*/fastq_pass" -print -quit || true)
+SAMPLEDIR="${FLUSEQ_SAMPLES_DIR:-}"
+if [[ -z "$SAMPLEDIR" ]]; then
+    SAMPLEDIR=$(find "$TMP_DIR/$RUN" -type d -path "*X*/fastq_pass" -print -quit || true)
+fi
 SAMPLESHEET="$TMP_DIR/${RUN}.csv"
 FLU_DATABASE=/mnt/tempdata/influensa_db/flu_seq_db
 HA_DATABASE=/mnt/tempdata/influensa_db/flu_seq_db/human_HA.fasta
@@ -312,11 +330,15 @@ set -u
 
 # Start the pipeline
 echo "Map to references and create consensus sequences"
-nextflow -log "$NEXTFLOW_LOG" pull RasmusKoRiis/nf-core-fluseq -r "$PIPELINE_BRANCH"
+if [[ -n "${FLUSEQ_PIPELINE_DIR:-}" ]]; then
+    pipeline_run=("$FLUSEQ_PIPELINE_DIR/main.nf")
+else
+    nextflow -log "$NEXTFLOW_LOG" pull RasmusKoRiis/nf-core-fluseq -r "$PIPELINE_BRANCH"
+    pipeline_run=(RasmusKoRiis/nf-core-fluseq/main.nf -r "$PIPELINE_BRANCH")
+fi
 wrapper_logs_nextflow_start
 nextflow -log "$NEXTFLOW_LOG" -c "$SCRIPT_DIR/../resp-virus-toolkit/wrapper_cleanup.config" \
-  run RasmusKoRiis/nf-core-fluseq/main.nf \
-  -r "$PIPELINE_BRANCH" \
+  run "${pipeline_run[@]}" \
   -profile docker,server \
   --input "$SAMPLESHEET" \
   --samplesDir "$SAMPLEDIR" \
@@ -359,6 +381,14 @@ prompt OFF
 lcd "$HOME/out_fluseq/${RUN}/reporthuman"
 mput *.csv
 EOF
+
+# Routine results already include the TSV in the full run directory.
+if [[ "$SKIP_RESULTS_MOVE" == true && -f "$HOME/out_fluseq/$RUN/reporthuman/${RUN}_segment_qc.tsv" ]]; then
+    wrapper_smb_upload "$SMB_HOST" -A "$SMB_AUTH" -D "$SMB_DIR_ANALYSIS" <<EOF
+lcd "$HOME/out_fluseq/${RUN}/reporthuman"
+put "${RUN}_segment_qc.tsv"
+EOF
+fi
 
 if [ -d "$HOME/out_fluseq/$RUN/primer_check" ]; then
     wrapper_smb_upload "$SMB_HOST" -A "$SMB_AUTH" -D "$SMB_DIR_ANALYSIS" <<EOF
