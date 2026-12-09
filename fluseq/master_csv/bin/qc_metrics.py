@@ -132,12 +132,13 @@ def master_index(rows, workflow):
         "rows": index_rows(matched, "QC master"),
         "sequences": sequence_index(matched, source="QC master"),
         "aliases": alias_index(matched, (INDEX, "Key", "OriginalName", "SampleID")),
+        "ngs_ids": alias_index(matched, ("NGS_LW_ID",)) if workflow == "fasta" else {},
     }
 
 
 def master_match(row, index, workflow):
     key = (index["sequences"].get(row["Sample"]) if workflow == "fastq"
-           else fasta_match(row, index["aliases"], index["sequences"]))
+           else fasta_match(row, index["aliases"], index["sequences"], index["ngs_ids"]))
     return index["rows"].get(key)
 
 

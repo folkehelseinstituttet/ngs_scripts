@@ -61,7 +61,8 @@ def find_conflicts(master, metadata, report=None, workflow="fastq"):
             continue
         involved = "not checked" if report_ids is None else (
             "yes" if (sequence in report_ids if workflow == "fastq" else any(
-                row[column] in report_ids for row in records for column in (INDEX, "Key"))) else "no"
+                row[column] in report_ids for row in records for column in (INDEX, "Key", "NGS_LW_ID")
+                if identifier(row[column]))) else "no"
         )
         conflicts.extend(dict(row, in_current_report=involved, conflict="; ".join(reasons)) for row in records)
     return conflicts

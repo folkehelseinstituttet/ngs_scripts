@@ -243,6 +243,7 @@ def prepare_indexes(master_rows, metadata_rows):
     meta = index_rows(metadata_rows, "metadata")
     meta_sequences = sequence_index(metadata_rows, source="metadata")
     legacy = alias_index(metadata_rows, (INDEX, "Key"))
+    metadata_ngs = alias_index(metadata_rows, ("NGS_LW_ID",))
     reindexed = set()
     for number, row in enumerate(master_rows, 2):
         missing = not identifier(row.get(INDEX))
@@ -256,6 +257,19 @@ def prepare_indexes(master_rows, metadata_rows):
                 if len(matches) > 1:
                     raise MergeError(f"master: legacy identifiers disagree at row {number}")
                 match = next(iter(matches), None)
+            original_name = identifier(row.get("OriginalName"))
+            ngs_match = exact_alias(metadata_ngs, original_name, "FASTA OriginalName")
+            if ngs_match is not None:
+                if match is not None and match != ngs_match:
+                    raise MergeError(f"master: FASTA identifiers disagree at row {number}")
+                match = ngs_match
+                if provisional(meta[match]) and not identifier(row.get("NGS_LW_ID")):
+                    # A generated FASTA UID can predate the LabWare sequencing ID.
+                    row["NGS_LW_ID"] = original_name
+                    if row.get(INDEX) != match:
+                        reindexed.add(match)
+                    row[INDEX] = match
+                    row[INDEX_SOURCE] = "Sequence_ID"
             if match is not None and not provisional(meta[match]):
                 row[INDEX] = match
                 row[INDEX_SOURCE] = INDEX
@@ -289,11 +303,12 @@ def prepare_indexes(master_rows, metadata_rows):
     return existing, meta, by_sequence, reindexed
 
 
-def fasta_match(row, aliases, sequences):
+def fasta_match(row, aliases, sequences, ngs_ids):
     name = exact_alias(aliases, row.get("OriginalName"), "FASTA OriginalName")
+    ngs = exact_alias(ngs_ids, row.get("OriginalName"), "FASTA OriginalName")
     sequence = sequences.get(sequence_id(row))
     sample = exact_alias(aliases, row.get("SampleID"), "FASTA SampleID")
-    matches = {key for key in (name, sequence, sample) if key is not None}
+    matches = {key for key in (name, ngs, sequence, sample) if key is not None}
     if len(matches) > 1:
         raise MergeError("FASTA identifiers disagree; resolve the sample identifiers first")
     return next(iter(matches), None)
@@ -322,11 +337,13 @@ def merge_tables(master, metadata, report, workflow, assets=ASSETS, nonempty_rep
     if required not in report[0] or not report_rows:
         raise MergeError(f"report: requires {required} and at least one data row")
     existing, meta, by_sequence, reindexed = prepare_indexes(master_rows, metadata_rows)
-    aliases = alias_index([*existing.values(), *meta.values()], (INDEX, "Key", "OriginalName", "SampleID"))
+    indexed_rows = [*existing.values(), *meta.values()]
+    aliases = alias_index(indexed_rows, (INDEX, "Key", "OriginalName", "SampleID"))
+    ngs_ids = alias_index(indexed_rows, ("NGS_LW_ID",)) if workflow == "fasta" else {}
     for number, row in enumerate(report_rows, 2):
         if not identifier(row.get("NGS_LW_ID" if workflow == "fastq" else "OriginalName")):
             raise MergeError(f"report: missing {required} at row {number}")
-        key = by_sequence.get(sequence_id(row)) if workflow == "fastq" else fasta_match(row, aliases, by_sequence)
+        key = by_sequence.get(sequence_id(row)) if workflow == "fastq" else fasta_match(row, aliases, by_sequence, ngs_ids)
         supplied = identifier(row.get(INDEX))
         if supplied and key is not None and supplied != key:
             raise MergeError(f"report: {INDEX} and report identifier disagree at row {number}")

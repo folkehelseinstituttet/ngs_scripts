@@ -59,10 +59,11 @@ def test_unmarked_sample_key_is_not_assumed_provisional(diagnostics):
     assert len(rows) == 2
 
 
-def test_fasta_report_membership_uses_original_name(diagnostics):
+@pytest.mark.parametrize("name", ["0002", "SEQ-A"])
+def test_fasta_report_membership_uses_original_name(diagnostics, name):
     rows = diagnostics.find_conflicts(table({"Key": "legacy1", "Prove_LW_ID": "0001", "NGS_LW_ID": "SEQ-A"}),
                                      table({"RekvNr": "legacy2", "Prove_LW_ID": "0002", "NGS_LW_ID": "SEQ-A"}),
-                                     table({"OriginalName": "0002"}), workflow="fasta")
+                                     table({"OriginalName": name}), workflow="fasta")
     assert all(row["in_current_report"] == "yes" for row in rows)
 
 

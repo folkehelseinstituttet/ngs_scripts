@@ -24,7 +24,7 @@ field mappings. Unsupported parsing/default rules fail explicitly.
 | Existing master | `Prove_LW_ID` identifies one row and must be non-empty and unique; `Key` remains an ordinary data column |
 | LabWare metadata | `Prove_LW_ID` supplies the specimen index; the XML still maps `RekvNr` to the legacy `Key` data column |
 | FASTQ report | `Sample` becomes `NGS_LW_ID`; join the sequencing ID to metadata or the existing master to find `Prove_LW_ID` |
-| FASTA report | Resolve `OriginalName` against exact `Prove_LW_ID`, legacy `Key`, or previously stored `OriginalName`/`SampleID`; sequencing identifiers can also identify the row |
+| FASTA report | Match `OriginalName` exactly to `NGS_LW_ID`, `Prove_LW_ID`, legacy `Key`, or a stored `OriginalName` or `SampleID`. Separately supplied sequencing identifiers can also identify the row. All matches must identify the same specimen. |
 
 No identifier is converted to a number, split, or approximately matched. Leading
 zeros remain intact. Samples without matching metadata are still included, with

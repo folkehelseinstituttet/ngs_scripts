@@ -153,7 +153,7 @@ def test_legacy_row_can_use_matched_metadata_sequence_as_fallback(merger):
     assert again == rows and stats["unchanged"] == 1 and stats["reindexed"] == 0
 
 
-@pytest.mark.parametrize("name", ["legacy", "0001"])
+@pytest.mark.parametrize("name", ["legacy", "0001", "SEQ1"])
 def test_fasta_resolves_original_name_without_overwriting_legacy_key(merger, name):
     master = table({"Prove_LW_ID": "0001", "Key": "legacy", "NGS_LW_ID": "SEQ1"})
     metadata = table({"Prove_LW_ID": "0001", "RekvNr": "legacy", "NGS_LW_ID": "SEQ1"})
@@ -162,11 +162,37 @@ def test_fasta_resolves_original_name_without_overwriting_legacy_key(merger, nam
     assert stats["total"] == 1 and stats["added"] == 0
 
 
+@pytest.mark.parametrize("specimen", ["0007", ""])
+def test_fasta_original_name_links_existing_fasta_uid_to_labware(merger, specimen):
+    old = table({"Prove_LW_ID": "uid", "Master_Index_Source": "Sequence_ID",
+                 "SampleID": "uid", "OriginalName": "00042", "OldResult": "keep"})
+    metadata = table({"NGS_LW_ID": "00042", "Prove_LW_ID": specimen, "RekvNr": "legacy", "LabResult": "linked"})
+    report = table({"SampleID": "uid", "OriginalName": "00042"})
+    headers, rows, stats = merger.merge_tables(old, metadata, report, "fasta")
+    row, = rows
+    assert row["Prove_LW_ID"] == (specimen or "00042") and row["NGS_LW_ID"] == "00042"
+    assert row["Master_Index_Source"] == ("Prove_LW_ID" if specimen else "Sequence_ID")
+    assert row["LabResult"] == "linked" and row["OldResult"] == "keep"
+    assert stats["reindexed"] == 1 and stats["added"] == stats["without_metadata"] == 0
+    _, again, stats = merger.merge_tables((headers, rows), metadata, report, "fasta")
+    assert again == rows and stats["unchanged"] == 1
+
+
+def test_fasta_original_name_links_new_sample_to_exact_ngs_id_only(merger):
+    metadata = table({"NGS_LW_ID": "00042", "Prove_LW_ID": "0007", "LabResult": "linked"})
+    report = table({"SampleID": "uid1", "OriginalName": "00042"}, {"SampleID": "uid2", "OriginalName": "42"})
+    _, rows, stats = merger.merge_tables(empty(), metadata, report, "fasta")
+    assert [(r["Prove_LW_ID"], r.get("LabResult")) for r in rows] == [("0007", "linked"), ("uid2", None)]
+    assert stats["without_metadata"] == 1
+
+
 @pytest.mark.parametrize(("master", "metadata", "report", "workflow", "error"), [
     (table({"Prove_LW_ID": "0001", "NGS_LW_ID": "SEQ1"}, {"Prove_LW_ID": "0001", "NGS_LW_ID": "SEQ2"}),
      empty(), table({"Sample": "SEQ1"}), "fastq", "duplicate Prove_LW_ID"),
     (table({"Key": "legacy"}), empty(), table({"Sample": "SEQ1"}), "fastq", "missing Prove_LW_ID and sequencing ID"),
     (empty(), empty(), table({"OriginalName": "legacy"}), "fasta", "missing Prove_LW_ID and sequencing ID"),
+    (empty(), table({"Prove_LW_ID": "0001", "RekvNr": "SEQ2"}, {"Prove_LW_ID": "0002", "NGS_LW_ID": "SEQ2"}),
+     table({"OriginalName": "SEQ2", "SampleID": "uid"}), "fasta", "FASTA identifiers disagree"),
     (table({"Prove_LW_ID": "SEQ1", "NGS_LW_ID": "different"}), empty(), table({"Sample": "SEQ1"}),
      "fastq", "collides with an unrelated Prove_LW_ID"),
     (table({"Prove_LW_ID": "0001", "NGS_LW_ID": "SEQ1"}),
@@ -196,11 +222,11 @@ def test_ambiguous_or_missing_identifiers_fail_before_writing(merger, tmp_path, 
     assert not list(tmp_path.glob("*.bak.*")) and not list(tmp_path.glob("*.lock"))
 
 
-@pytest.mark.parametrize("original", ["legacy", "0001"])
+@pytest.mark.parametrize("original", ["legacy", "0001", "SEQ1"])
 def test_qc_uses_new_index_and_accepts_legacy_fasta_names(merger, tmp_path, original):
     qc = importlib.import_module("report_qc_html")
     report = tmp_path / "run.csv"
     merger.write_table(report, *table({"OriginalName": original, "SampleID": "uid", "Sekvens_Resultat": "A/H3N2"}))
-    master = [{"Prove_LW_ID": "0001", "Key": "legacy", "PCR_H3_Res": "Påvist"}]
+    master = [{"Prove_LW_ID": "0001", "Key": "legacy", "NGS_LW_ID": "SEQ1", "PCR_H3_Res": "Påvist"}]
     result = qc.build_report(report, master, workflow="fasta")["samples"][0]
     assert result["master_key"] == "0001" and result["qpcr"]["status"] == "Match"
