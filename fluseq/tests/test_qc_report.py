@@ -321,25 +321,29 @@ else:
     assert (remote / "master/master.fasta").read_bytes() == run_fasta.read_bytes()
 
 
-def test_wrapper_passes_workflow_and_qc_destinations(wrapper, tmp_path):
+@pytest.mark.parametrize("validation", [False, True])
+def test_wrapper_passes_workflow_and_qc_destinations(wrapper, validation):
     source = wrapper.read_text()
-    start = source.index('# Merge only the completed run report')
+    fasta = wrapper.name == "fluseq_fasta_wrapper.sh"
+    start = (source.index('\n', source.index('mv "$HOME/$RUN" "$HOME/out_fluseq/"')) if fasta
+             else source.index('# Merge only the completed run report'))
     end = source.index('--qc-smb-auth "$SMB_AUTH"', start) + len('--qc-smb-auth "$SMB_AUTH"')
-    script = 'set -euo pipefail\npython3() { printf "%s\\n" "$@"; }\n' + source[start:end]
-    env = dict(os.environ, MASTER_CSV_TOOLS=str(BIN.parent), RUN="DEMO", VALIDATION_FLAG="", SMB_HOST="//mock/share",
-               SMB_AUTH="mock-auth", SMB_DIR="results", SMB_DIR_ANALYSIS="analysis", SKIP_RESULTS_MOVE="false")
+    script = ('set -euo pipefail\n'
+              'smbclient() { echo "$5" >&2; sed -n "/^mput /p" >&2; }\n'
+              'python3() { printf "%s\\n" "$@"; }\n' + source[start:end])
+    env = dict(os.environ, MASTER_CSV_TOOLS=str(BIN.parent), RUN="DEMO", VALIDATION_FLAG="VER" if validation else "",
+               SMB_HOST="//mock/share", SMB_AUTH="mock-auth", SMB_DIR="results", SMB_DIR_ANALYSIS="analysis",
+               SMB_DIR_VALIDATION="validation", SKIP_RESULTS_MOVE="true" if validation else "false")
     result = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     args = result.stdout.splitlines()
-    assert args[args.index("--workflow") + 1] == ("fasta" if "fasta" in wrapper.name else "fastq")
+    assert args[args.index("--workflow") + 1] == ("fasta" if fasta else "fastq")
     assert args[args.index("--qc-output") + 1].endswith("/DEMO/reporthuman/DEMO_qc.html")
     assert args[args.index("--fasta") + 1].endswith("/DEMO/reporthuman/DEMO.fasta")
-    assert args[args.index("--qc-smb-dir") + 1] == "results/DEMO/reporthuman"
-    env["SKIP_RESULTS_MOVE"] = "true"
-    result = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr
-    args = result.stdout.splitlines()
-    assert args[args.index("--qc-smb-dir") + 1] == "analysis"
+    qc_dir = ("validation" if fasta else "analysis") if validation else "results/DEMO/reporthuman"
+    assert args[args.index("--qc-smb-dir") + 1] == qc_dir
+    if fasta:
+        assert result.stderr.splitlines() == (["validation", "mput *.csv"] if validation else ["results", "mput *"])
 
 
 def test_new_fastq_segment_evidence_drives_wrapper_review(qc, tmp_path):

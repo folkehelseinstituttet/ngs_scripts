@@ -173,14 +173,7 @@ SMB_AUTH=/home/ngs/.smbcreds
 SMB_HOST=//pos1-fhi-svm01.fhi.no/styrt
 
 SMB_DIR="Virologi/NGS/1-NGS-Analyser/1-Rutine/2-Resultater/Influensa/3-Summary/${SEASON}/fasta/results"
-SMB_DIR_ANALYSIS="Virologi/NGS/1-NGS-Analyser/1-Rutine/2-Resultater/Influensa/3-Summary/${SEASON}/fasta/results/report"
-
-if [ -n "$VALIDATION_FLAG" ]; then
-    SMB_DIR_ANALYSIS="Virologi/NGS/1-NGS-Analyser/1-Rutine/2-Resultater/Influensa/4-Validering/1-fluseq-validering/Run"
-    SKIP_RESULTS_MOVE=true
-else
-    SKIP_RESULTS_MOVE=false
-fi
+SMB_DIR_VALIDATION="Virologi/NGS/1-NGS-Analyser/1-Rutine/2-Resultater/Influensa/4-Validering/1-fluseq-validering/Run"
 
 current_year=$(date +"%Y")
 if [ "$YEAR" -eq "$current_year" ]; then
@@ -345,26 +338,24 @@ if [ -e "$HOME/out_fluseq/$RUN" ]; then
 fi
 mv "$HOME/$RUN" "$HOME/out_fluseq/"
 
-if [ "$SKIP_RESULTS_MOVE" = false ]; then
+if [ -z "$VALIDATION_FLAG" ]; then
+    QC_REMOTE_DIR="$SMB_DIR/$RUN/reporthuman"
     smbclient "$SMB_HOST" -A "$SMB_AUTH" -D "$SMB_DIR" <<EOF
 prompt OFF
 recurse ON
 lcd $HOME/out_fluseq
 mput *
 EOF
-fi
-
-smbclient "$SMB_HOST" -A "$SMB_AUTH" -D "$SMB_DIR_ANALYSIS" <<EOF
+else
+    QC_REMOTE_DIR="$SMB_DIR_VALIDATION"
+    smbclient "$SMB_HOST" -A "$SMB_AUTH" -D "$SMB_DIR_VALIDATION" <<EOF
 prompt OFF
 lcd $HOME/out_fluseq/${RUN}/reporthuman
 mput *.csv
 EOF
+fi
 
 # Merge only the completed run report, after successful result uploads.
-QC_REMOTE_DIR="$SMB_DIR_ANALYSIS"
-if [ "$SKIP_RESULTS_MOVE" = false ]; then
-    QC_REMOTE_DIR="$SMB_DIR/$RUN/reporthuman"
-fi
 python3 "$MASTER_CSV_TOOLS/bin/update_master_csv.py" \
     --workflow fasta --validation "$VALIDATION_FLAG" \
     --report "$HOME/out_fluseq/${RUN}/reporthuman/${RUN}.csv" \
