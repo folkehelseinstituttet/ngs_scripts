@@ -311,43 +311,46 @@ output_dir_csv <- "N:/Virologi/NGS/1-NGS-Analyser/1-Rutine/2-Resultater/SARS-CoV
 output_filename_csv <- paste0("GISAID SUBMISSION - ", format(Sys.Date(), "%U-%Y"), ".csv")
 output_path_csv <- file.path(output_dir_csv, output_filename_csv)
 
-# Write the submission dataframe to a CSV file
-write.csv(submission, output_path_csv, row.names = FALSE, fileEncoding = "UTF-8")
-
 # Create the output filename for the FASTA file
 output_filename_fasta <- paste0("GISAID SUBMISSION - ", format(Sys.Date(), "%U-%Y"), ".fasta")
 output_path_fasta <- file.path(output_dir_csv, output_filename_fasta)
 
-# --- Build name map and write FASTA with covv_virus_name headers ---
-
-# 1) Map key -> covv_virus_name
-name_map <- tmp %>%
-  dplyr::select(key, covv_virus_name) %>%
-  dplyr::distinct()
-
-# 2) Attach names to filtered_seq
-fasta_df <- filtered_seq %>%
-  dplyr::select(key, sequence) %>%
-  dplyr::left_join(name_map, by = "key")
-
-# 3) Sanity check: any missing names?
-missing_names <- fasta_df %>% dplyr::filter(is.na(covv_virus_name))
-if (nrow(missing_names) > 0) {
-  warning(sprintf(
-    "Missing covv_virus_name for %d sequences. Falling back to key for those headers.",
-    nrow(missing_names)
-  ))
-  fasta_df <- fasta_df %>%
-    dplyr::mutate(covv_virus_name = dplyr::coalesce(covv_virus_name, as.character(key)))
+# Match the full sample keys in submission order, preserving prefixes and leading zeros.
+submission_keys <- trimws(as.character(tmp$key))
+if (!length(submission_keys)) {
+  stop(sprintf("No samples passed the submission filters for run %s.", SID), call. = FALSE)
+}
+if (anyNA(submission_keys) || any(submission_keys == "")) {
+  stop("A submission sample is missing its key.", call. = FALSE)
+}
+if (!all(c("key", "sequence") %in% names(filtered_seq))) {
+  stop("filtered_seq must contain key and sequence columns.", call. = FALSE)
+}
+sequence_keys <- trimws(as.character(filtered_seq$key))
+sequence_index <- match(submission_keys, sequence_keys)
+missing_keys <- unique(submission_keys[is.na(sequence_index)])
+if (length(missing_keys)) {
+  stop(sprintf(
+    "Run %s: %d submission keys missing from filtered_seq. Check the sequence source for this run. Missing keys: %s",
+    SID, length(missing_keys), paste(missing_keys, collapse = ", ")
+  ), call. = FALSE)
 }
 
-# 4) Write FASTA using covv_virus_name as header
-file_con <- file(output_path_fasta, open = "w")
-
-for (i in seq_len(nrow(fasta_df))) {
-  header <- as.character(fasta_df$covv_virus_name[i])
-  sequence <- gsub("\\s+", "", as.character(fasta_df$sequence[i]))
-  cat(">", header, "\n", sequence, "\n", file = file_con, sep = "")
+duplicate_keys <- intersect(submission_keys, sequence_keys[duplicated(sequence_keys)])
+if (length(duplicate_keys)) {
+  stop("Multiple sequence records for submission keys: ", paste(duplicate_keys, collapse = ", "), call. = FALSE)
+}
+if (anyDuplicated(submission_keys) || anyDuplicated(submission$covv_virus_name)) {
+  stop("Submission metadata contains duplicate keys or virus names.", call. = FALSE)
 }
 
-close(file_con)
+sequences <- gsub("\\s+", "", as.character(filtered_seq$sequence[sequence_index]))
+empty_keys <- submission_keys[is.na(sequences) | sequences == ""]
+if (length(empty_keys)) {
+  stop("Empty sequence for submission keys: ", paste(empty_keys, collapse = ", "), call. = FALSE)
+}
+
+# Write both outputs only after every submission row has a sequence.
+write.csv(submission, output_path_csv, row.names = FALSE, fileEncoding = "UTF-8")
+fasta_records <- rbind(paste0(">", submission$covv_virus_name), sequences)
+writeLines(as.vector(fasta_records), output_path_fasta)
