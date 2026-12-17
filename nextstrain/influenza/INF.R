@@ -1,5 +1,20 @@
 # ---------------- Driver script (complete, fixed) ----------------
 
+include_reported <- FALSE
+if (sys.nframe() == 0L) {
+  args <- commandArgs(trailingOnly = TRUE)
+  if (any(args %in% c("-h", "--help"))) {
+    cat("Usage: Rscript INF.R [--include-reported]\n",
+        "By default, keep samples with a blank or missing ngs_report.\n",
+        "--include-reported also keeps filled-in reports except NO (case-insensitive).\n",
+        sep = "")
+    quit(status = 0L)
+  }
+  unknown_args <- setdiff(args, "--include-reported")
+  if (length(unknown_args)) stop("Unknown argument: ", paste(unknown_args, collapse = ", "), call. = FALSE)
+  include_reported <- "--include-reported" %in% args
+}
+
 suppressPackageStartupMessages({
   library(writexl)
   library(lubridate)
@@ -123,11 +138,19 @@ if (!"GISAID_Nr" %in% names(Lab_ID)) {
 }
 
 # ---------------- Clean fludb ------------------------------------
+report_col <- grep("^ngs_report$", names(fludb), ignore.case = TRUE, value = TRUE)
+if (length(report_col) != 1L) stop("Expected one ngs_report column in fludb.", call. = FALSE)
+report <- trimws(as.character(fludb[[report_col]]))
+keep_report <- if (include_reported) {
+  !(toupper(report) %in% "NO")
+} else {
+  is.na(report) | report == ""
+}
+fludb <- fludb[keep_report, , drop = FALSE]
 fludb$prove_tatt <- parse_date_col(fludb$prove_tatt)
 
 fludb <- fludb %>%
   filter(!is.na(ngs_sekvens_resultat), ngs_sekvens_resultat != "") %>%
-  # filter(ngs_report == "" | is.na(ngs_report)) %>%
   filter(!(ngs_sekvens_resultat %in% c("NA", "N2", "N1"))) %>%
   select(all_of(required_fludb_cols)) %>%
   mutate(
