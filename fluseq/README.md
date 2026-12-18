@@ -2,6 +2,18 @@
 
 ---
 
+## Sample CSV versions
+
+Set `FLUSEQ_REPORT_SCHEMA` (human) or `AVIANSEQ_REPORT_SCHEMA` (avian) to
+`legacy`, `both` or `v2` when running a pipeline revision with report schema support.
+Leave it unset for older revisions. By default the wrappers pass no extra option.
+
+Use `both` to compare formats. The wrapper uploads and imports the usual legacy
+CSV from `reporthuman/` once. The run output also contains a separate
+`report_v2/` directory. With `v2` the standard CSV itself has v2 headers.
+The bundled merger, identifier checks and QC renderer accept either version.
+Keep the entire `master_csv/bin/` directory together when deploying this change.
+
 ## 1. Human influenza pipeline (FASTQ)
 
 ### Routine run

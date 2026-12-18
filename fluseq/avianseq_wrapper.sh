@@ -232,6 +232,7 @@ nextflow run RasmusKoRiis/nf-core-fluseq/main.nf \
   --sequence_references "$SEQUENCE_REFERENCES" \
   --nextclade_dataset  "$NEXTCLADE_DATASET" \
   --reassortment_database  "$REASSORTMENT_DATABASE" \
+  ${AVIANSEQ_REPORT_SCHEMA:+--report_schema "$AVIANSEQ_REPORT_SCHEMA"} \
   --runid "$RUN" \
   --release_version "v1.0.2" 
 

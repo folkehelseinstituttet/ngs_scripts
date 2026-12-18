@@ -351,6 +351,7 @@ nextflow -log "$NEXTFLOW_LOG" -c "$SCRIPT_DIR/../resp-virus-toolkit/wrapper_clea
   --sequence_references "$SEQUENCE_REFERENCES" \
   --nextclade_dataset "$NEXTCLADE_DATASET" \
   --reassortment_database "$REASSORTMENT_DATABASE" \
+  ${FLUSEQ_REPORT_SCHEMA:+--report_schema "$FLUSEQ_REPORT_SCHEMA"} \
   --runid "$RUN" \
   --primer_check "$PRIMER_CHECK_ENABLED" \
   --primer_check_pcr "$PRIMER_CHECK_PCR" \

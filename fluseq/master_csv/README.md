@@ -13,6 +13,19 @@ current master. The wrappers pass only `reporthuman/<run-id>.csv`, not a wildcar
 of CSVs from previous runs. They also pass `reporthuman/<run-id>.fasta` to update
 the master FASTA archive. Validation runs (`-v`) skip both master updates.
 
+## Compatible report versions
+
+Both legacy and v2 CSVs are accepted automatically. FASTQ `sample_id` maps
+to `Sample`. FASTA `fasta_sample_name` maps to `OriginalName`, and
+`fasta_sample_uid` remains the separate `SampleID`. This translation applies
+only to the incoming report. Master column names, XML bindings, metadata
+and specimen index rules remain unchanged.
+
+Deploy `bin/report_schema.py` together with the merger, diagnostics and QC
+scripts. It is the standalone copy of `nf-core-fluseq/bin/report_schema.py`.
+Refresh that file when adopting a newer schema. Keep the local merger and
+updater, which implement this repository's specimen index and archive rules.
+
 ## Identifiers and mappings
 
 The three XML files in `assets/master_csv/` are copies of the supplied import

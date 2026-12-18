@@ -22,6 +22,8 @@ import xml.etree.ElementTree as ET
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
+from report_schema import legacy_table
+
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "master_csv"
 KEY_SOURCE = "Master_Key_Source"
@@ -315,6 +317,10 @@ def fasta_match(row, aliases, sequences, ngs_ids):
 
 
 def merge_tables(master, metadata, report, workflow, assets=ASSETS, nonempty_report=False):
+    try:
+        report = legacy_table(report, workflow)
+    except ValueError as error:
+        raise MergeError(f"report: {error}") from error
     columns, canonical = schema(assets)
     metadata_map = read_mapping(Path(assets) / "LABWAREDIRECT.xml", canonical)
     metadata_map["Key"] = "Metadata_Key"  # LabWare's Key is not RekvNr in the supplied XML.

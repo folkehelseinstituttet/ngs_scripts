@@ -15,6 +15,7 @@ from pathlib import Path
 from statistics import median
 
 from merge_master_csv import read_table
+from report_schema import legacy_table
 from qc_metrics import clean, number, lookup, complete_subtype, mixed_sites, indels, master_index, master_match, compare_qpcr
 
 VERSION = "2.0.0"
@@ -44,7 +45,7 @@ def counts(values):
 
 def read_csv(path, workflow="fastq"):
     raw = path.read_bytes()
-    fields, rows = read_table(path)
+    fields, rows = legacy_table(read_table(path), workflow)
     identity = "OriginalName" if workflow == "fasta" else "Sample"
     if identity not in fields:
         raise ValueError(f"The input CSV must contain a {identity} column.")

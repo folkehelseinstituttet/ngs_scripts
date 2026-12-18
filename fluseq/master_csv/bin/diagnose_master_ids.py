@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import tempfile
 
+from report_schema import legacy_table
 from merge_master_csv import (
     ASSETS, INDEX, INDEX_SOURCE, KEY_SOURCE, MergeError, identifier, sequence_id,
     read_mapping, schema, transform, write_table,
@@ -23,6 +24,7 @@ def find_conflicts(master, metadata, report=None, workflow="fastq"):
     _, metadata_rows = transform(metadata, mapping, canonical, "metadata")
     report_ids = None
     if report is not None:
+        report = legacy_table(report, workflow)
         column = "Sample" if workflow == "fastq" else "OriginalName"
         if column not in report[0]:
             raise MergeError(f"Report requires {column} for identifier diagnostics")
