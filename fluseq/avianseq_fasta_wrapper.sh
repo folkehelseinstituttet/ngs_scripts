@@ -18,6 +18,7 @@ usage() {
     echo "  -h, --help        Display this help message"
     echo "  -r, --run         Specify the run name (e.g., INF077)"
     echo "  -a, --agens       Optional label printed in the log; does not select an analysis mode"
+    echo "  -S SCHEMA          CSV report schema (legacy, both or v2). Overrides AVIANSEQ_REPORT_SCHEMA (default legacy)."
     echo "  -s, --season      Specify the season directory on the N-drive (e.g., Ses2425)"
     echo "  -y, --year        Specify the year directory on the N-drive"
     echo "  -v, --validation  Use the validation upload destination (e.g., VER); NOT a dry run"
@@ -39,6 +40,7 @@ YEAR=""
 VALIDATION_FLAG=""
 SOURCE=""
 PIPELINE_BRANCH="master"
+REPORT_SCHEMA="${AVIANSEQ_REPORT_SCHEMA:-}"
 export AVIANSEQ_MASTER_UPDATE="${AVIANSEQ_MASTER_UPDATE:-true}"
 
 while (( $# )); do
@@ -46,12 +48,12 @@ while (( $# )); do
     case "$1" in
         --help=*|--skip-master=*) echo "ERROR: ${1%%=*} does not take a value." >&2; usage ;;
         --*=*) set -- "${1%%=*}" "${1#*=}" "${@:2}" ;;
-        -[rasyvbg]?*) set -- "${1:0:2}" "${1:2}" "${@:2}" ;;
+        -[rasSyvbg]?*) set -- "${1:0:2}" "${1:2}" "${@:2}" ;;
     esac
     case "$1" in
         -h|--help) usage 0 ;;
         -M|--skip-master) export AVIANSEQ_MASTER_UPDATE=false; shift ;;
-        -r|--run|-a|--agens|-s|--season|-y|--year|-v|--validation|-b|--source|-g|--branch)
+        -r|--run|-a|--agens|-s|--season|-S|-y|--year|-v|--validation|-b|--source|-g|--branch)
             if (( $# < 2 )) || [[ -z "$2" || "$2" == -* ]]; then
                 echo "ERROR: $1 requires a non-empty value." >&2
                 usage
@@ -59,6 +61,7 @@ while (( $# )); do
             case "$1" in
                 -r|--run) RUN="$2" ;;
                 -a|--agens) AGENS="$2" ;;
+                -S) REPORT_SCHEMA="$2" ;;
                 -s|--season) SEASON="$2" ;;
                 -y|--year) YEAR="$2" ;;
                 -v|--validation) VALIDATION_FLAG="$2" ;;
@@ -101,6 +104,14 @@ if [[ ! "$PIPELINE_BRANCH" =~ ^[A-Za-z0-9._/-]+$ || "$PIPELINE_BRANCH" == *..* ]
     echo "ERROR: Invalid pipeline branch or tag: $PIPELINE_BRANCH"
     exit 1
 fi
+
+# Omit the option on older pipeline revisions unless a schema was selected.
+case "$REPORT_SCHEMA" in
+    "") report_schema_args=() ;;
+    legacy|both|v2) report_schema_args=(--report_schema "$REPORT_SCHEMA") ;;
+    *) echo "ERROR: -S or AVIANSEQ_REPORT_SCHEMA must be legacy, both or v2." >&2; exit 2 ;;
+esac
+echo "Report schema: ${REPORT_SCHEMA:-legacy}"
 
 if [ -e "$HOME/$RUN" ] || [ -L "$HOME/$RUN" ]; then
     echo "ERROR: Working output already exists: $HOME/$RUN"
@@ -334,7 +345,7 @@ nextflow run RasmusKoRiis/nf-core-fluseq/main.nf \
   --sequence_references "$SEQUENCE_REFERENCES" \
   --nextclade_dataset "$NEXTCLADE_DATASET" \
   --reassortment_database "$REASSORTMENT_DATABASE" \
-  ${AVIANSEQ_REPORT_SCHEMA:+--report_schema "$AVIANSEQ_REPORT_SCHEMA"} \
+  "${report_schema_args[@]}" \
   --runid "$RUN" \
   --release_version "v1.0.2"
 

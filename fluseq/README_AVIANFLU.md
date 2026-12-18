@@ -41,6 +41,9 @@
 
    Arguments:
 
+   - `-S` optionally selects the [CSV schema](README.md#sample-csv-versions).
+     Use `-S both` for a preview, `-S v2` for new headers or `-S legacy` for
+     the original format. The flag overrides `AVIANSEQ_REPORT_SCHEMA`.
    - `RUNNAME`: Name of the folder containing the FASTA file on the `N:` drive.
    - `XXXX`: Season number, for example `2526`.
    - `YEAR`: Folder on the `N:` drive where results will be saved, for example

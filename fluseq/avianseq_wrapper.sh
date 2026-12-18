@@ -5,9 +5,6 @@ shopt -s nullglob
 
 export NXF_SYNTAX_PARSER="${NXF_SYNTAX_PARSER:-v1}"
 
-# Activate conda
-source "$HOME/miniconda3/etc/profile.d/conda.sh"
-
 # TODO
 
 # Maintained by: Rasmus Kopperud Riis (rasmuskopperud.riis@fhi.no)
@@ -22,6 +19,7 @@ usage() {
     echo "  -h, --help        Display this help message"
     echo "  -r, --run         Specify the run name (e.g., INF077)"
     echo "  -a, --agens       Specify agens (e.g., influensa and avian)"
+    echo "  -S SCHEMA          CSV report schema (legacy, both or v2). Overrides AVIANSEQ_REPORT_SCHEMA (default legacy)."
     echo "  -s, --season      Specify the season directory of the fastq files on the N-drive (e.g., Ses2425)"
     echo "  -y, --year        Specify the year directory of the fastq files on the N-drive"
     echo "  -v, --validation  Specify validation flag (e.g., VER)"
@@ -36,12 +34,14 @@ SEASON=""
 YEAR=""
 VALIDATION_FLAG=""
 PIPELINE_BRANCH="master"
+REPORT_SCHEMA="${AVIANSEQ_REPORT_SCHEMA:-}"
 
-while getopts "hr:a:s:y:v:b:" opt; do
+while getopts "hr:a:s:S:y:v:b:" opt; do
     case "$opt" in
         h) usage 0 ;;
         r) RUN="$OPTARG" ;;
         a) AGENS="$OPTARG" ;;
+        S) REPORT_SCHEMA="${OPTARG:?-S requires legacy, both or v2}" ;;
         s) SEASON="$OPTARG" ;;
         y) YEAR="$OPTARG" ;;
         v) VALIDATION_FLAG="$OPTARG" ;;
@@ -71,11 +71,22 @@ if [[ ! "$PIPELINE_BRANCH" =~ ^[A-Za-z0-9._/-]+$ || "$PIPELINE_BRANCH" == *..* ]
     exit 1
 fi
 
+# Omit the option on older pipeline revisions unless a schema was selected.
+case "$REPORT_SCHEMA" in
+    "") report_schema_args=() ;;
+    legacy|both|v2) report_schema_args=(--report_schema "$REPORT_SCHEMA") ;;
+    *) echo "ERROR: -S or AVIANSEQ_REPORT_SCHEMA must be legacy, both or v2." >&2; exit 2 ;;
+esac
+echo "Report schema: ${REPORT_SCHEMA:-legacy}"
+
 if [ -e "$HOME/$RUN" ]; then
     echo "ERROR: Working output already exists: $HOME/$RUN"
     echo "Move or remove it before starting a new run."
     exit 1
 fi
+
+# Activate conda
+source "$HOME/miniconda3/etc/profile.d/conda.sh"
 
 # Make sure the latest version of the ngs_scripts repo is present locally
 
@@ -232,7 +243,7 @@ nextflow run RasmusKoRiis/nf-core-fluseq/main.nf \
   --sequence_references "$SEQUENCE_REFERENCES" \
   --nextclade_dataset  "$NEXTCLADE_DATASET" \
   --reassortment_database  "$REASSORTMENT_DATABASE" \
-  ${AVIANSEQ_REPORT_SCHEMA:+--report_schema "$AVIANSEQ_REPORT_SCHEMA"} \
+  "${report_schema_args[@]}" \
   --runid "$RUN" \
   --release_version "v1.0.2" 
 

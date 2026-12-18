@@ -27,10 +27,6 @@ if [[ "${1:-}" == "--check-references" ]]; then
     exit $?
 fi
 
-# Activate conda safely
-export JAVA_HOME="${JAVA_HOME:-}"
-source "$HOME/miniconda3/etc/profile.d/conda.sh"
-
 # Maintained by: Rasmus Kopperud Riis (rasmuskopperud.riis@fhi.no)
 # Version: dev
 
@@ -43,6 +39,7 @@ usage() {
     echo "  -h                 Display this help message"
     echo "  -r RUN             Specify the run name (e.g., INF077)"
     echo "  -a AGENS           Specify agens (e.g., influensa and avian)"
+    echo "  -S SCHEMA          CSV report schema (legacy, both or v2). Overrides FLUSEQ_REPORT_SCHEMA (default legacy)."
     echo "  -s SEASON          Specify the season directory (e.g., Ses2526)"
     echo "  -y YEAR            Specify the year directory of the fasta export"
     echo "  -v VALIDATION      Specify validation flag (e.g., VER)"
@@ -59,17 +56,19 @@ SEASON=""
 YEAR=""
 VALIDATION_FLAG=""
 PIPELINE_BRANCH="master"
+REPORT_SCHEMA="${FLUSEQ_REPORT_SCHEMA:-}"
 PRIMER_CHECK_PCR="${PRIMER_CHECK_PCR:-/mnt/tempdata/influensa_db/flu_seq_db/pcr-primers}"
 PRIMER_CHECK_CONTAINER="${PRIMER_CHECK_CONTAINER:-ghcr.io/rasmuskoriis/primer-checker:latest}"
 PRIMER_CHECK_ENABLED="${PRIMER_CHECK_ENABLED:-true}"
 export FLUSEQ_MASTER_UPDATE="${FLUSEQ_MASTER_UPDATE:-true}"
 
-while getopts "hMr:a:s:y:v:b:P:" opt; do
+while getopts "hMr:a:s:S:y:v:b:P:" opt; do
     case "$opt" in
         h) usage 0 ;;
         M) export FLUSEQ_MASTER_UPDATE=false ;;
         r) RUN="$OPTARG" ;;
         a) AGENS="$OPTARG" ;;
+        S) REPORT_SCHEMA="${OPTARG:?-S requires legacy, both or v2}" ;;
         s) SEASON="$OPTARG" ;;
         y) YEAR="$OPTARG" ;;
         v) VALIDATION_FLAG="$OPTARG" ;;
@@ -100,11 +99,23 @@ if [[ ! "$PIPELINE_BRANCH" =~ ^[A-Za-z0-9._/-]+$ || "$PIPELINE_BRANCH" == *..* ]
     exit 1
 fi
 
+# Omit the option on older pipeline revisions unless a schema was selected.
+case "$REPORT_SCHEMA" in
+    "") report_schema_args=() ;;
+    legacy|both|v2) report_schema_args=(--report_schema "$REPORT_SCHEMA") ;;
+    *) echo "ERROR: -S or FLUSEQ_REPORT_SCHEMA must be legacy, both or v2." >&2; exit 2 ;;
+esac
+echo "Report schema: ${REPORT_SCHEMA:-legacy}"
+
 if [ -e "$HOME/$RUN" ]; then
     echo "ERROR: Working output already exists: $HOME/$RUN"
     echo "Move or remove it before starting a new run."
     exit 1
 fi
+
+# Activate conda safely
+export JAVA_HOME="${JAVA_HOME:-}"
+source "$HOME/miniconda3/etc/profile.d/conda.sh"
 
 echo "Run: $RUN"
 echo "Agens: $AGENS"
@@ -323,7 +334,7 @@ nextflow run RasmusKoRiis/nf-core-fluseq/main.nf \
   --sequence_references "$SEQUENCE_REFERENCES" \
   --nextclade_dataset "$NEXTCLADE_DATASET" \
   --reassortment_database "$REASSORTMENT_DATABASE" \
-  ${FLUSEQ_REPORT_SCHEMA:+--report_schema "$FLUSEQ_REPORT_SCHEMA"} \
+  "${report_schema_args[@]}" \
   --runid "$RUN" \
   --primer_check "$PRIMER_CHECK_ENABLED" \
   --primer_check_pcr "$PRIMER_CHECK_PCR" \

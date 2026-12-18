@@ -63,12 +63,65 @@ def test_import_and_retry_across_versions(tmp_path, monkeypatch, mode):
     assert conflicts and all(record["in_current_report"] == "yes" for record in conflicts)
 
 
-@pytest.mark.parametrize("wrapper", sorted(ROOT.glob("*wrapper.sh")))
-@pytest.mark.parametrize("schema", [None, "both", "v2"])
-def test_optional_report_schema_argument(wrapper, schema):
-    """Exercise only the shell argument expansion, without launching a workflow."""
-    option = next(line.strip() for line in wrapper.read_text().splitlines() if "--report_schema " in line)
+@pytest.fixture(params=sorted(ROOT.glob("*wrapper.sh")), ids=lambda path: path.stem)
+def schema_wrapper(request, tmp_path):
+    """Run the real option parser up to the work directory check, then capture just the CSV arguments."""
+    wrapper = request.param
+    source = wrapper.read_text()
+    prefix = source[:source.index('if [ -e "$HOME/$RUN" ]')]
+    argument, = [line.strip() for line in source.splitlines() if '"${report_schema_args[@]}"' in line]
+    script = tmp_path / "fluseq" / wrapper.name
+    script.parent.mkdir()
+    script.write_text(prefix + "printf 'arg=%s\\n' " + argument + "\n  end\n")
+    logging = tmp_path / "resp-virus-toolkit/wrapper_logging.sh"
+    logging.parent.mkdir()
+    logging.write_text("wrapper_logs_init() { :; }\n")
     variable = "AVIANSEQ_REPORT_SCHEMA" if wrapper.name.startswith("avian") else "FLUSEQ_REPORT_SCHEMA"
-    result = subprocess.run(["bash", "-uc", 'set -- ' + option + '\n  end\nprintf "%s\\n" "$@"'],
-                            capture_output=True, text=True, check=True, env={variable: schema} if schema else {})
-    assert result.stdout.splitlines() == (["--report_schema", schema, "end"] if schema else ["end"])
+
+    def run(*options, inherited=None):
+        env = {"HOME": str(tmp_path), "PATH": os.environ["PATH"]}
+        if inherited is not None:
+            env[variable] = inherited
+        return subprocess.run(["bash", str(script), "-r", "DEMO", "-y", "2026", "-s", "SesTEST", *options],
+                              env=env, capture_output=True, text=True, timeout=10)
+
+    return run
+
+
+@pytest.mark.parametrize("inherited,options,expected", [
+    (None, [], None),
+    ("", [], None),
+    ("v2", [], "v2"),
+    ("both", [], "both"),
+    ("v2", ["-S", "legacy"], "legacy"),
+    ("legacy", ["-S", "both"], "both"),
+    ("both", ["-S", "v2"], "v2"),
+    ("invalid", ["-S", "both"], "both"),
+    (None, ["-Sv2"], "v2"),
+])
+def test_optional_report_schema_argument(schema_wrapper, inherited, options, expected):
+    result = schema_wrapper(*options, inherited=inherited)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"Report schema: {expected or 'legacy'}" in result.stdout.splitlines()
+    arguments = [line[4:] for line in result.stdout.splitlines() if line.startswith("arg=")]
+    assert arguments == (["--report_schema", expected, "end"] if expected else ["end"])
+
+
+@pytest.mark.parametrize("inherited,options", [
+    ("unknown", []),
+    ("both", ["-S", ""]),
+    ("legacy", ["-S", "unknown"]),
+    ("v2", ["-S"]),
+])
+def test_invalid_schema_stops_before_setup(schema_wrapper, inherited, options):
+    result = schema_wrapper(*options, inherited=inherited)
+    assert result.returncode != 0
+    assert "-S" in result.stdout + result.stderr
+    assert "arg=" not in result.stdout
+
+
+def test_report_schema_help(schema_wrapper):
+    result = schema_wrapper("-h")
+    assert result.returncode == 0
+    line = next(line for line in result.stdout.splitlines() if "-S SCHEMA" in line)
+    assert all(word in line for word in ("legacy", "both", "v2", "REPORT_SCHEMA"))

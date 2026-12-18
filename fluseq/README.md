@@ -4,15 +4,35 @@
 
 ## Sample CSV versions
 
-Set `FLUSEQ_REPORT_SCHEMA` (human) or `AVIANSEQ_REPORT_SCHEMA` (avian) to
-`legacy`, `both` or `v2` when running a pipeline revision with report schema support.
-Leave it unset for older revisions. By default the wrappers pass no extra option.
+All four wrappers accept `-S legacy`, `-S both` and `-S v2`. Uppercase `-S` selects
+the CSV schema. Lowercase `-s` still selects the season.
 
-Use `both` to compare formats. The wrapper uploads and imports the usual legacy
-CSV from `reporthuman/` once. The run output also contains a separate
-`report_v2/` directory. With `v2` the standard CSV itself has v2 headers.
-The bundled merger, identifier checks and QC renderer accept either version.
-Keep the entire `master_csv/bin/` directory together when deploying this change.
+| Wrapper flag | Nextflow option | CSV output |
+| --- | --- | --- |
+| `-S legacy` | `--report_schema legacy` | Original headers (default) |
+| `-S both` | `--report_schema both` | Original CSV plus a v2 preview under `report_v2/` |
+| `-S v2` | `--report_schema v2` | V2 headers in the usual CSV |
+
+For example, add `-S both` to the routine command to compare the two versions.
+
+```bash
+bash /home/ngs/ngs_scripts/fluseq/fluseq_wrapper.sh \
+  -r INF075 -a influensa -s Ses2425 -y 2025 -S both
+```
+
+When using `screen`, keep `screen -S SESSION` for the session name and add
+`-S both` after the wrapper filename with the other wrapper options.
+Select a compatible pipeline revision with `-b` or, for avian FASTA, `-g`.
+
+The flag overrides `FLUSEQ_REPORT_SCHEMA` for human runs or
+`AVIANSEQ_REPORT_SCHEMA` for avian runs. The wrapper prints the selected
+schema at startup. If both settings are absent, the wrapper passes no new
+option and the pipeline defaults to `legacy`. Leave both settings unset
+when running older pipeline revisions.
+
+With `both`, only the legacy CSV enters the usual master merge. Deploy the
+matching pipeline revision and the entire `master_csv/` bundle before
+selecting `v2`. The merger, identifier checks and QC renderer accept both versions.
 
 ## 1. Human influenza pipeline (FASTQ)
 
@@ -53,7 +73,7 @@ Used for **avian influenza** runs (H5, H7, etc.).
 ### Routine avian run
 
 ```bash
-screen -S fluseq-RUN-avian -d -m bash /home/ngs/ngs_scripts/fluseq/fluseq_avian_wrapper.sh \
+screen -S fluseq-RUN-avian -d -m bash /home/ngs/ngs_scripts/fluseq/avianseq_wrapper.sh \
   -r INF077 \
   -a avian \
   -s Ses2425 \
@@ -104,7 +124,7 @@ screen -S fluseq-INF077-human -d -m bash /home/ngs/ngs_scripts/fluseq/fluseq_fas
 ### Validation avian run
 
 ```bash
-screen -S fluseq-RUN-avian-VER -d -m bash /home/ngs/ngs_scripts/fluseq/fluseq_avian_wrapper.sh \
+screen -S fluseq-RUN-avian-VER -d -m bash /home/ngs/ngs_scripts/fluseq/avianseq_wrapper.sh \
   -r INF077 \
   -a avian \
   -s Ses2425 \

@@ -200,7 +200,7 @@ def test_wrapper_preflight_before_external_work(tmp_path, mode, options, expecte
     result = subprocess.run(["bash", str(ROOT / "avianseq_fasta_wrapper.sh"), "--run=DEMO", "-s", "SesTEST",
                              "-y2026", *options], env=env, text=True, capture_output=True, timeout=15)
     assert result.returncode == 73, result.stdout + result.stderr
-    assert result.stdout.splitlines()[0] == expected
+    assert result.stdout.splitlines()[:2] == ["Report schema: legacy", expected]
     assert "--profile avian --workflow fasta --validation  --check-config" in result.stdout
 
 
